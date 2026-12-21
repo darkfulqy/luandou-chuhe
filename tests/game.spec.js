@@ -47,3 +47,47 @@ test('服务器能创建四位房间，邀请链接能打开加入界面', async
   await expect(page.locator('#roomCode')).toHaveValue(room);
   await expect(page.locator('#bJoin')).toBeVisible();
 });
+
+test('快速进房只开一局，走棋后刷新可恢复同一局面', async ({ page: host, context }) => {
+  const guest = await context.newPage();
+  const starts = [];
+  context.on('request', request => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/send') {
+      const message = request.postDataJSON();
+      if (message.t === 'start') starts.push(message.state.gid);
+    }
+  });
+
+  await host.goto('/');
+  // Simulate the first second even on a slow CI runner. Leave timers and SSE live.
+  await host.evaluate(() => { performance.now = () => 500; });
+  await host.locator('#mNet').click();
+  await host.locator('#bCreate').click();
+  await host.waitForFunction(() => window.__qi.net.seat === 0);
+  await guest.goto(await host.locator('#roomLink').inputValue());
+  await guest.locator('#bJoin').click();
+  await host.waitForFunction(() => window.__qi.net.peers.every(p => p.online && p.name)
+    && window.__qi.net.peers.length === 2);
+
+  const snapshot = page => page.evaluate(() => window.__qi.snap());
+  for (const player of [host, guest]) {
+    await expect(player.locator('#lobby')).toBeHidden();
+    await player.waitForFunction(() => window.__qi.net.started);
+  }
+  await host.evaluate(() => { delete performance.now; });
+  const initial = await snapshot(host);
+  expect(await snapshot(guest)).toEqual(initial);
+  expect(starts).toEqual([initial.gid]);
+
+  await advancePawn(host);
+  for (const player of [host, guest]) {
+    await player.waitForFunction(() => window.__qi.S.turn === 'b' && window.__qi.S.n === 2);
+  }
+  const afterMove = await snapshot(host);
+  expect(await snapshot(guest)).toEqual(afterMove);
+  expect(afterMove.pieces.some(([side, , r, c]) => side === 'r' && r === 5 && c === 4)).toBe(true);
+  await guest.reload();
+  await guest.waitForFunction(() => window.__qi.net.started);
+  expect(await snapshot(guest)).toEqual(afterMove);
+  expect(starts).toEqual([initial.gid]);
+});
