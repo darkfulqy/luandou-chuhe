@@ -8,6 +8,8 @@ const DeckRules = require('./deck-rules');
 const PORT = Number(process.env.PORT) || 3000;
 const INDEX = path.join(__dirname, 'index.html');
 const TURN = 40000, GRACE = 120000, MAX_BODY = 256 * 1024;
+// A client without quickCombo may still be playing the original long sequence.
+const LEGACY_WAIT = 90000, COMBO_WAIT = 20000, ACTION_WAIT = 15000, RETRY_DELAY = 5000;
 const rooms = new Map(), online = new Map();
 const id = () => randomBytes(12).toString('hex');
 const clean = s => String(s || '').trim().slice(0, 8);
@@ -52,9 +54,15 @@ function peers(room) {
   for (const p of room.viewers) push(p, { ...msg, seat: -1 });
   roster();
 }
+function clearPending(room) {
+  clearTimeout(room.pending?.timer);
+  room.pending = null;
+}
 function clearGame(room) {
   clearTimeout(room.timer);
-  room.state = room.pending = null;
+  clearPending(room);
+  room.state = null;
+  room.retry = false;
   room.deadline = 0;
   for (const v of room.viewers) {
     push(v, { t: 'err', code: 'closed' });
@@ -135,7 +143,7 @@ function publish(room, t, info) {
   for (const p of [...room.players, ...room.viewers]) snapshot(room, p, t, info);
 }
 // 一次只结算一步。两端演算相同种子的动作，先完成的一端提交局面，另一端可在掉线时接手。
-function begin(room, act, expired = false) {
+function begin(room, act, expired = false, quickCombo = false) {
   const s = room.state;
   const side = s.turn;
   const onBoard = (r,c) => Number.isInteger(r) && Number.isInteger(c) && r >= 0 && r < 10 && c >= 0 && c < s.cols;
@@ -167,9 +175,31 @@ function begin(room, act, expired = false) {
     act = { k:'cast', side, uid:card.uid, seed:act.seed, mask:true };
   } else act = { ...act, mask:false };
   act.trigger = trigger;
-  room.placed = placed;
-  room.pending = { t: 'act', gid: s.gid, n: s.n + 1, act, expired };
-  for (const p of room.players) push(p, room.pending);
+  // Only event goes over SSE. The server owns the placement, failure votes
+  // and timeout. In particular, a secret card's target never enters the event.
+  const event = { t: 'act', gid:s.gid, n:s.n+1, actionId:id(), act, expired };
+  const pending = room.pending = { event, placed, failed:new Set() };
+  const combo = card?.id === 'qmlw' || card?.id === 'dsxp';
+  const delay = !quickCombo && !expired ? LEGACY_WAIT : combo ? COMBO_WAIT : ACTION_WAIT;
+  clearTimeout(room.timer);
+  pending.timer = setTimeout(() => rollback(room, pending), delay);
+  for (const p of room.players) push(p, event);
+}
+function rollback(room, pending) {
+  // The callback might already be queued when another client settles or rematches.
+  if (room.pending !== pending) return;
+  clearPending(room);
+  room.retry = true;
+  // A timed-out cast must not buy more turn time. Only a failed, server-driven
+  // pass gets a small grace period so persistent client errors cannot spin.
+  if (pending.event.expired) room.deadline = Date.now() + RETRY_DELAY;
+  publish(room, 'resume', { rollback:true, actionId:pending.event.actionId });
+  arm(room);
+}
+function checkFailures(room) {
+  const pending = room.pending;
+  if (!pending?.failed.size) return;
+  if (!room.players.some(p => p.res && !pending.failed.has(p))) rollback(room, pending);
 }
 function expire(room) {
   if (!room.timed || !room.state || room.state.winner || room.pending) return;
@@ -236,7 +266,7 @@ function events(req, res, u) {
   if (room) {
     peers(room);
     if (room.state) snapshot(room, p, 'resume');
-    if (!watch && room.pending) push(p, room.pending);
+    if (!watch && room.pending) push(p, room.pending.event);
   } else roster();
   const hb = setInterval(() => res.write(': hb\n\n'), 15000);
   res.on('close', () => {
@@ -246,7 +276,10 @@ function events(req, res, u) {
     if (online.get(pid) === p) online.delete(pid);
     if (p.room) {
       if (p.watch) p.room.viewers.delete(p);
-      else p.release = setTimeout(() => { if (!p.res) leave(p); }, GRACE);
+      else {
+        p.release = setTimeout(() => { if (!p.res) leave(p); }, GRACE);
+        checkFailures(p.room);
+      }
       peers(p.room);
     }
     roster();
@@ -281,10 +314,11 @@ function command(p, m) {
     }
     case 'start':
       if (!other?.res || p.needDeck || other.needDeck || !validState(m.state) || m.state.n !== 0 || m.state.turn !== 'r' ||
-          (!s && r.players[0] !== p) || (s && m.rematch !== s.gid)) return 'busy';
+          (!s && r.players[0] !== p) || (s && (m.rematch !== s.gid || m.state.gid === s.gid))) return 'busy';
+      clearPending(r);
+      r.retry = false;
       dealPlans(r, m.state, true);
       r.state = m.state;
-      r.pending = null;
       r.deadline = r.timed ? Date.now() + TURN : null;
       arm(r); publish(r, 'start'); roster();
       break;
@@ -292,18 +326,29 @@ function command(p, m) {
       if (!s || s.winner || r.pending || s.gid !== m.gid || m.n !== s.n + 1 ||
           r.players[s.players[s.turn].seat] !== p || !['move','cast','end'].includes(m.act?.k)) return 'stale';
       if (r.timed && Date.now() >= r.deadline) { expire(r); return 'late'; }
-      return begin(r, m.act);
+      return begin(r, m.act, false, m.quickCombo === true);
+    case 'failed':
     case 'sync': {
-      const pending = r.pending;
-      if (!s || !pending || m.gid !== s.gid || m.n !== pending.n || !validState(m.state) ||
-          m.state.n !== m.n || m.state.gid !== s.gid) return;
+      const current = r.pending, pending = current?.event;
+      // The other player may already have committed the same move.
+      if (!s || !pending || m.gid !== pending.gid || m.n !== pending.n) return;
+      // A rollback reuses the step number. Never accept an untagged legacy
+      // snapshot for that step, even if it has the same game ID and turn.
+      const legacy = !r.retry && m.t === 'sync' && m.actionId === undefined;
+      if (!legacy && m.actionId !== pending.actionId) return 'stale';
       const end = pending.act.k === 'end';
-      if ((m.state.turn !== s.turn) !== end) return 'bad';
+      if (m.t === 'failed' || !validState(m.state) || m.state.n !== m.n ||
+          m.state.gid !== s.gid || (m.state.turn !== s.turn) !== end) {
+        current.failed.add(p);
+        checkFailures(r);
+        return;
+      }
       m.state.constructed=s.constructed;
-      Strategy.change(r.plans, s.turn, pending.act.trigger, r.placed);
+      Strategy.change(r.plans, s.turn, pending.act.trigger, current.placed);
       Strategy.resize(r.plans, s.cols, m.state.cols);
       dealPlans(r, m.state, false);
-      r.placed = null; r.pending = null;
+      clearPending(r);
+      r.retry = false;
       r.state = m.state;
       if (end) r.deadline = r.timed ? Date.now() + TURN : null;
       arm(r);
