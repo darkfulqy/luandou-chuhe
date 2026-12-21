@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>乱斗楚河 成语大招象棋</title>
 <meta name="claude:search" content="乱斗楚河是一款成语卡牌象棋小游戏。玩家在中国象棋棋盘上走棋，同时从牌库抽牌、花气珠打出草木皆兵、火烧连营、泰山压顶、群魔乱舞、黄袍加身等 49 种成语技能牌，有随机连放、冰冻全场、将帅变身、回气、抽牌偷牌等花样，吃掉对方将帅获胜。可以打电脑；通过自带的游戏服务器打开时可以开房间和朋友联机对战。黑漆棋盘配金线，手牌是带插画的立体卡牌，技能有大字幕、粒子特效、震屏和合成音效。也可以叫技能象棋、大招象棋、卡牌象棋。">
-<link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&display=swap" rel="stylesheet">
 <style>
 :root{
   /* 布局：棋盘居中，上下各一条名牌（对手在上、自己在下），手牌扇形排在屏幕底边，右侧是说明和战报；窄屏只留棋盘和手牌。
@@ -1375,6 +1374,8 @@ function drawTrap(c, t) {
 function drawMarks(c) {
   if (S.last) for (const [r, cc] of [S.last.from, S.last.to]) bracket(c, cx(cc), cy(r));
   if(!net.watch) for (const t of plans[me]) if(t.id==='szdt') drawTrap(c,{...t,s:1});
+}
+function drawTargets(c) {
   const T = S.targeting; if (!T) return;
   const st = T.skill.steps[T.picks.length], col = T.skill.color, h = S.hover, pulse = .55 + .45 * Math.sin(clock * 7);
   c.save();
@@ -1452,7 +1453,7 @@ function syncCamera() {
   $('#perspective').disabled = !stage;
   if (!stage) $('#perspective').textContent='平面模式';
   $('#zoomIn').disabled=$('#zoomOut').disabled=camera.flat;
-  renderKey=surfaceKey='';
+  idleBoard=null;overlayKey=renderKey=surfaceKey='';
   model.hidden=camera.flat; cv.style.touchAction=camera.flat?'manipulation':'none';
   g.clearRect(0,0,cv.width,cv.height);
 }
@@ -1504,6 +1505,8 @@ function paintLand(c) {
     c.save();c.strokeStyle=p.size>0?'#ffda62':'#68ffe3';c.lineWidth=2;
     c.beginPath();c.arc(p.x,p.y,PR*scaleOf(p)+2,0,TAU);c.stroke();c.restore();
   }
+}
+function drawFootprint(c) {
   const step=S.targeting?.skill.steps[S.targeting.picks.length];
   if(step?.land && S.hover) {
     c.save(); c.fillStyle='#fff6af66';
@@ -1522,10 +1525,34 @@ function tokenFace(t) {
   }
   return canvas;
 }
+// Keep pointer highlights off the large WebGL ground textures. The overlay
+// reuses the input canvas and its projection, so hovering never uploads terrain.
+let overlayKey='', idleBoard=null, nextFlat=0;
+function drawHints(f) {
+  const t=S.targeting;
+  const key=(S.sel || t) ? [S.gid,S.n,S.sel?.id,t?.uid,t?.picks.length,t&&S.hover?.r,t&&S.hover?.c,f.tilt,f.scale].join('/') : '';
+  if (key===overlayKey) return;
+  overlayKey=key;
+  g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
+  if (!key) return;
+  g.save();g.translate(W/2,H/2);g.scale(f.scale,f.scale*f.ct);g.translate(-W/2,-H/2);
+  drawFootprint(g);drawTargets(g);drawSel(g);
+  g.restore();
+}
 function drawBoard() {
   if(!S) return;
   initStage();
   const f=lens();
+  if (!camera.flat) drawHints(f);
+  const under=fxs.some(t=>t.under && t.t>=0);
+  const still=!S.busy && !under && !net.feedback && !tweens.length && !view.rot && view.zoom===1;
+  if (still && idleBoard && idleBoard.board===S && idleBoard.n===S.n &&
+      idleBoard.sel===S.sel && idleBoard.tilt===f.tilt && idleBoard.scale===f.scale &&
+      idleBoard.image===boardImg && idleBoard.land===S.terrain) {
+    if (!camera.flat) return stage.tick(clock,opt.reduce);
+    if (!S.targeting && (opt.reduce || clock<nextFlat)) return;
+  }
+  idleBoard=still ? {board:S,n:S.n,sel:S.sel,tilt:f.tilt,scale:f.scale,image:boardImg,land:S.terrain} : null;
   let ps=all().sort((a,b)=>a.z-b.z);
   // 天翻地覆只转动棋阵，棋盘和镜头保持水平。转动时收拢棋阵，避免边角出界。
   if (view.rot) {
@@ -1538,20 +1565,20 @@ function drawBoard() {
   }
   const hills=S.terrain.filter(t=>t.kind==='rock').map(t=>({x:cx(t.c),y:cy(t.r)}));
   if(camera.flat) {
+    nextFlat=clock+.04;
     g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);g.save();
     g.translate(W/2,H/2);g.scale(f.scale,f.scale);g.translate(-W/2,-H/2);
     g.drawImage(boardImg,(W-f.w)/2,0,f.w,H);
     g.save();g.translate(W/2,H/2);
     paintRiver2D(g,f.w-96,clock,opt.reduce);riverLabels(g,f.w-96);
     FieldStandards.flat(g,opt.reduce?0:clock,flip,ps,hills);g.restore();
-    paintLand(g);drawMarks(g);
+    paintLand(g);drawMarks(g);drawFootprint(g);drawTargets(g);
     for(const effect of fxs) if(effect.under && effect.t>=0) {g.save();effect.draw(g,effect.t);g.restore();}
     for(const p of ps) drawPiece(g,p);
     drawSel(g);g.restore();return;
   }
-  const under=fxs.some(t=>t.under && t.t>=0);
-  const stateKey=JSON.stringify([fontVersion,flip,COLS,S.n,S.gid,S.terrain,plans[me],S.sel?.id,S.last,
-    S.targeting && [S.targeting.uid,S.targeting.picks,S.hover],ps.filter(p=>p.size).map(p=>[p.r,p.c,p.size])]);
+  const stateKey=JSON.stringify([fontVersion,flip,COLS,S.gid,S.terrain,plans[me],S.last,
+    ps.filter(p=>p.size).map(p=>[p.r,p.c,p.size,p.dr,p.dc])]);
   const tokens=ps.filter(p=>p.alpha>.03 && p.scale>.01 && Math.abs(p.sx)>.01).map(p=>{
     const side=p.skinS||p.side,type=p.skinT||p.type,form=p.skinF??p.form;
     const sub=type==='K' && S.sub[p.side];
@@ -1578,13 +1605,13 @@ function drawBoard() {
     c.drawImage(boardImg,0,0,f.w,H);
     c.translate((f.w-W)/2,0); paintLand(c);drawMarks(c);
     for(const effect of fxs) if(effect.under && effect.t>=0) {c.save();effect.draw(c,effect.t);c.restore();}
-    drawSel(c);surfaceKey=under?'':stateKey;
+    surfaceKey=under?'':stateKey;
     const m=riverMarks.getContext('2d');
     m.setTransform(1,0,0,1,0,0); m.clearRect(0,0,riverMarks.width,120);
     m.setTransform(2,0,0,2,riverMarks.width/2,60);
     riverLabels(m,f.w-96);
     m.translate(-W/2,-H/2);
-    paintLand(m); drawMarks(m); drawSel(m);
+    paintLand(m); drawMarks(m);
   }
   stage.render({...f,flip,board:surface,labels:riverMarks,dirty,tokens,hills,faceFor:tokenFace,time:clock,reduced:opt.reduce});
 }
@@ -1606,10 +1633,11 @@ function drawFx() {
 let lastT = performance.now();
 function frame(now) {
   const dt = Math.min(.1, (now - lastT) / 1000); lastT = now; if (dt <= 0) return;
-  clock += dt; updShake(dt);
+  clock += dt; updShake(dt); advanceFeedback();
   let sdt = dt; if (view.freeze > 0) { view.freeze -= dt; sdt = 0; }   // 命中瞬间的顿帧
   updTweens(sdt); updParts(sdt); updFx(sdt); updGhosts(sdt);
   view.zoom += (1 - view.zoom) * Math.min(1, dt * 9);
+  if (Math.abs(1-view.zoom)<.0001) view.zoom=1;
   if (!document.hidden && !lobbyEl.classList.contains('on')) { drawBoard(); drawFx(); drawAim(); }
 }
 function loop(now) { frame(now); requestAnimationFrame(loop); }
@@ -1661,7 +1689,7 @@ function announcePlan(id, side = opp(S.turn)) {
   logSkill(side,id,'暗谋揭晓'); toast('暗谋 · ' + name);
   sfx.gong(); ring(W/2,H/2,'#dbb4ff',230,.65,5);
 }
-async function resolveMove(p, r, c, reaction) {
+async function resolveMove(p, r, c, reaction, leadMs=0) {
   const id = reaction?.id;
   if (id === 'szdt' || id === 'jctq') {
     const from = [p.r,p.c];
@@ -1678,7 +1706,7 @@ async function resolveMove(p, r, c, reaction) {
     } else { floatText(p.x,p.y-40,'扑空','#ffd77d',25); }
     S.last = { from, to:[p.r,p.c] }; sfx.bonk(); await sleep(340); return;
   }
-  await doMove(p,r,c);
+  await doMove(p,r,c,leadMs);
   if (S.winner || p.dead) return;
   const tiles=footprint(p).map(([i,j])=>terrainAt(i,j)).filter(Boolean);
   const land=tiles.find(t=>t.kind==='spring');
@@ -2639,7 +2667,7 @@ function layoutHand() {
   const cards = S.hand[me], n = cards.length; if (!n) return;
   const z = handZone(), spacing = n > 1 ? Math.min(z.cw * .8, (z.w - z.cw) / (n - 1)) : 0, step = Math.min(5, 26 / n);
   cards.forEach((c, i) => {
-    const o = hand.els.get(c.uid); if (!o || o.fresh || hand.drag === c.uid) return;
+    const o = hand.els.get(c.uid); if (!o || o.fresh || hand.drag === c.uid || net.feedback?.el===o.el) return;
     const k = i - (n - 1) / 2, armed = !!S.targeting && S.targeting.uid === c.uid, lifted = hand.sel === c.uid || hand.hover === c.uid;
     let x = z.cx + k * spacing - z.cw / 2, y = z.rest + k * k * 2.2, a = k * step, s = 1, zi = 10 + i;
     if (armed) { a = 0; s = 1.1; y = z.rest - z.ch * .22; zi = 190; }
@@ -2807,7 +2835,7 @@ function drawAim() {
   aimEl.style.setProperty('--c', T.skill.color); aimEl.classList.add('on'); aimEl.classList.toggle('lock', lock);
 }
 // 出牌亮相：牌飞到棋盘中央放大，对手的牌先翻面再亮出来，然后化掉
-async function revealCard(side, card, o) {
+async function revealCard(side, card, o, leadMs) {
   const z = handZone(), b = cv.getBoundingClientRect(), ctrX = b.left + b.width / 2, ctrY = b.top + b.height / 2, sk = SK[card.id];
   let el;
   if (o) el = o.el;
@@ -2821,8 +2849,8 @@ async function revealCard(side, card, o) {
   el.classList.remove('ok', 'armed', 'drag', 'lift', 'poor'); el.classList.add('cast'); el.style.zIndex = 500; el.style.pointerEvents = 'none';
   el.querySelector('.tilt').style.transform = '';
   el.style.transform = `translate(${ctrX - z.cw / 2}px,${ctrY + z.ch * z.cast / 2 - z.ch}px) rotate(0deg) scale(${z.cast})`;
-  el.classList.remove('down'); sfx.cardPlay(); layoutHand();
-  await sleep(o ? 640 : 980);
+  el.classList.remove('down'); if (!leadMs) sfx.cardPlay(); layoutHand();
+  await sleep(o ? Math.max(120,640-leadMs) : 980);
   el.classList.add('burn');
   burst(W / 2, H / 2, { n: 46, colors: [sk.color, '#fff', '#ffe3a8'], spd: [120, 620], life: [.4, .9], size: [2, 6], shape: 's', end: 1 });
   ring(W / 2, H / 2, sk.color, 260, .5, 6);
@@ -2925,6 +2953,7 @@ function snap() {
   };
 }
 function resetFx() {
+  finishFeedback();
   epoch++;
   for (const w of pendingSleeps) { clearTimeout(w.t); w.rej(EPOCH); } pendingSleeps.clear();
   for (const w of tweens) w.rej(EPOCH); tweens.length = 0;
@@ -2967,7 +2996,7 @@ function drawLogic(side) {
   if (S.hand[side].length >= HAND_MAX) return { card, burned: true };
   S.hand[side].push(card); return { card, burned: false };
 }
-async function endTurnFlow() {
+async function endTurnFlow(leadMs=0) {
   const side = S.turn, o = opp(side);
   S.terrain=S.terrain.filter(t=>--t.life>0);
   for (const p of mine(side)) {
@@ -2987,7 +3016,7 @@ async function endTurnFlow() {
   if (!d) logLine(NAME[o]+'的自选牌组已抽完，本回合不抽牌');
   else if (d.burned) { logSkill(o,d.card.id,'手牌满了，烧掉'); if (o === me) toast('手牌满了，新抽的牌被烧掉'); }
   else if (owed && o === me) toast('竭泽而渔的代价：这回合没有气');
-  await sleep(480);
+  await sleep(Math.max(85,480-leadMs));
   const mk0 = king(o); if (mk0 && mk0.form === 'm' && !mk0.frozen) await monkeyHop(mk0);
 }
 async function intro(sk, side) {
@@ -3002,7 +3031,7 @@ async function intro(sk, side) {
   await sleep(520);
   splashEl.classList.add('out'); await sleep(240); splashEl.className = '';
 }
-async function castCard(side, id, picks, trigger) {
+async function castCard(side, id, picks, trigger, leadMs=0) {
   const hnd = S.hand[side], i = hnd.findIndex(c => c.uid === id); if (i < 0) return;
   const card = hnd[i], sk = SK[card.id], o = side === me ? hand.els.get(id) : null;
   if (o) hand.els.delete(id);
@@ -3021,7 +3050,7 @@ async function castCard(side, id, picks, trigger) {
   }
   showDesc(sk);
   logSkill(side,sk.id);
-  await revealCard(side, card, o);
+  await revealCard(side, card, o,leadMs);
   await intro(sk, side);
   measure();
   if (trigger?.id==='dntq') { announcePlan(trigger.id); await fizzle(sk,side); }       // 中了对牛弹琴：这张白打
@@ -3075,8 +3104,9 @@ function landing(fromX,fromY,x,y,capture,side,scale=1) {
   if (capture) { sfx.cap();sfx.slash();hitstop(.045);shake(7);kick(.018); }
   else sfx.move();
 }
-async function doMove(p, r, c) {
-  const from = [p.r, p.c], x0=p.x, y0=p.y, [x1,y1]=center(p,r,c);
+function travelSeconds(p,r,c) { return Math.min(.42,.19+Math.hypot(r-p.r,c-p.c)*.038); }
+async function doMove(p, r, c, leadMs=0) {
+  const from = [p.r, p.c], [x0,y0]=center(p), [x1,y1]=center(p,r,c);
   const landingCells=footprint(p,r,c);
   let targets=piecesAt(landingCells,p), t=targets.find(q=>q.type==='K');
   if (t && t.type === 'K' && S.sub[t.side]) {             // 李代桃僵：找个友军换位替死
@@ -3094,15 +3124,16 @@ async function doMove(p, r, c) {
     }
   }
   p.z = 1;
-  const duration=Math.min(.42,.19+Math.hypot(r-from[0],c-from[1])*.038);
-  p.lift=0;
+  const duration=Math.max(.045,travelSeconds(p,r,c)-leadMs/1000);
+  const lift=p.lift||0;
   if ((y0<H/2)!==(y1<H/2)) {
     const k=(H/2-y0)/(y1-y0);
     const delay=duration*(k<.5 ? Math.sqrt(k/2) : 1-Math.sqrt((1-k)/2));
     addFx({life:delay,draw(){},end(){ crossingWake(x0,y0,x1,y1); }});
   }
   await Promise.all([tween(p,{x:x1,y:y1},duration,easeInOut),
-    tween(p,{lift:['H','C','L'].includes(p.type)?40:15},duration,easeJump)]);
+    lift ? tween(p,{lift:0},duration,easeIn) :
+      tween(p,{lift:['H','C','L'].includes(p.type)?40:15},duration,easeJump)]);
   p.lift=0;
   p.z = 0;
   landing(x0,y0,x1,y1,targets.length>0,p.side,scaleOf(p));
@@ -3122,7 +3153,7 @@ async function doMove(p, r, c) {
   if (ek && attackedBy(p.side).has(ek.r * COLS + ek.c)) { floatText(ek.x, ek.y - 42, '将军', '#ff5a4a', 34); sfx.check(); }
 }
 // 一步出招：move 走棋 / cast 出牌 / end 结束回合。自己的、电脑的、联机对面的都走这里。
-async function perform(a, expired = false) {
+async function perform(a, expired = false, leadMs=0) {
   if (expired) timeUp();
   S.busy = true; seedLogic(a.seed); refreshUI();
   const side=S.turn;
@@ -3140,24 +3171,80 @@ async function perform(a, expired = false) {
   if(a.k==='move') {
     const p=B[a.fr]?.[a.fc];
     if(p && p.side===side && S.movesLeft>0 && movesOf(p,S.moveIdx>=1).some(([r,c])=>r===a.r&&c===a.c))
-      await resolveMove(p,a.r,a.c,trigger);
+      await resolveMove(p,a.r,a.c,trigger,leadMs);
   }
   else if(a.k==='cast') { if(a.side===side && card) await castCard(side,a.uid,a.picks||[],trigger); }
   else if (a.k === 'end') {
-    await endTurnFlow();
+    await endTurnFlow(leadMs);
     if (cfg.mode === 'ai') setDeadline(Date.now() + 40000);
   }
   S.busy = false; refreshUI();
+}
+// Start only the presentation while the action travels to the server. The
+// logical grid, hand, clocks and plan reactions stay unchanged until the echo.
+function beginFeedback(a,gid,n) {
+  const f=net.feedback={a,gid,n,start:performance.now()};
+  // A missing echo must not leave the player waiting indefinitely. Recover
+  // the existing seat and pending action without ever resubmitting the move.
+  f.recover=setTimeout(()=>{ if(net.feedback===f && net.room) connect(); },8000);
+  if(a.k==='move') {
+    const piece=B[a.fr]?.[a.fc];
+    if(!piece) return;
+    f.piece=piece; f.x=piece.x; f.y=piece.y;
+    [f.tx,f.ty]=center(piece,a.r,a.c);
+    f.ms=travelSeconds(piece,a.r,a.c)*1000;
+    // Don't predict a destination past a concealed trap or a king's substitute.
+    f.cautious=plans[opp(me)].length>0 || (S.sub[opp(me)] && piecesAt(footprint(piece,a.r,a.c),piece).some(t=>t.type==='K'));
+    piece.z=1; piece.lift=9;
+  } else if(a.k==='cast') {
+    const o=hand.els.get(a.uid);
+    if(!o) return;
+    const el=f.el=o.el;
+    const b=cv.getBoundingClientRect(), z=handZone();
+    el.style.pointerEvents='none';
+    el.style.zIndex=500;
+    el.classList.add('cast');
+    el.style.transform='translate('+(b.left+b.width/2-z.cw/2)+'px,'+
+      (b.top+b.height/2+z.ch*z.cast/2-z.ch)+'px) scale('+z.cast+')';
+    sfx.cardPlay();
+  }
+}
+function advanceFeedback() {
+  const f=net.feedback;
+  if (!f?.piece) return;
+  const t=clamp((performance.now()-f.start)/f.ms,0,1);
+  const dx=f.tx-f.x, dy=f.ty-f.y;
+  const k=f.cautious ? easeOut(t)*Math.min(.16,12/Math.max(1,Math.hypot(dx,dy))) : .94*easeInOut(t);
+  f.piece.x=f.x+k*dx; f.piece.y=f.y+k*dy;
+  f.piece.lift=9+(f.cautious?4:17)*easeJump(t);
+}
+function finishFeedback(m) {
+  const f=net.feedback;
+  if (!f) return 0;
+  clearTimeout(f.recover);
+  net.feedback=null;
+  const match=m && !m.expired && m.gid===f.gid && m.n===f.n &&
+    m.act.seed===f.a.seed && m.act.k===f.a.k &&
+    (m.act.k!=='move' || ['fr','fc','r','c'].every(k=>m.act[k]===f.a[k]));
+  if (f.piece && (!match || f.cautious || m.act.trigger)) {
+    Object.assign(f.piece,{x:f.x,y:f.y,z:0,lift:0});
+    return 0;
+  }
+  if(f.el && !match) {
+    f.el.classList.remove('cast'); f.el.style.pointerEvents='';
+    layoutHand();
+  }
+  return match ? Math.max(1,performance.now()-f.start) : 0;
 }
 function submit(a, expired = false) {
   if (!canAct() && !(expired && cfg.mode === 'ai' && a.k === 'end')) return;
   a.seed = newSeed();
   const gid = S.gid, n = S.n + 1;
   if (cfg.mode === 'net') {
-    net.waiting = true; renderPlates();
+    net.waiting = true; beginFeedback(a,gid,n); renderPlates();
     const es = net.es;
     netSend({ t:'act', gid, n, act:a }).then(result => {
-      if (result.err && es === net.es && result.err !== 'late') connect();
+      if (result.err && es===net.es && net.feedback?.a===a && result.err!=='late') connect();
     });
     return;
   }
@@ -3232,7 +3319,7 @@ function setDeadline(value) {
   candle.hidden = !Number.isFinite(value);
 }
 function renderClock() {
-  if (!S || !deadline || S.winner || lobbyEl.classList.contains('on')) { candle.hidden = true; return; }
+  if (!S || !deadline || S.winner || lobbyEl.classList.contains('on')) { if(!candle.hidden) candle.hidden=true; return; }
   if (!Number.isFinite(deadline)) {
     candle.hidden=true;
     if (drawer.open) $('#historyTime').textContent=NAME[S.turn];
@@ -3288,11 +3375,15 @@ function netSend(m) {
       return await r.json();
     } catch { return { err: 'network' }; }
   };
+  // The SSE echo already confirms the preceding action. A late HTTP body or
+  // unrelated profile/emote must not delay the snapshot or the next action.
+  if (m.t==='act' || m.t==='sync') return send();
   net.chain = net.chain.then(send, send);
   return net.chain;
 }
 function connect() {
   if (!net.avail) return;
+  finishFeedback();
   net.es?.close();
   net.conn = false;
   const query = new URLSearchParams({ room: net.room || '', pid: net.pid, name: nick(),
@@ -3300,12 +3391,13 @@ function connect() {
   const es = net.es = new EventSource('api/events?' + query);
   es.onerror = () => {
     if (net.es !== es) return;
-    net.conn = false; $('#presence').textContent = '重连中'; renderNetTag();
+    finishFeedback(); net.conn = false; $('#presence').textContent = '重连中'; renderNetTag();
     if (net.started) renderPlates();
   };
   es.onmessage = e => { if (net.es === es) netRecv(JSON.parse(e.data)); };
 }
 function resetRoom() {
+  finishFeedback();
   net.es?.close();
   Object.assign(net, { room: null, es: null, startSent: null, conn: false, peers: [], started: false,
     waiting: false, seat: -1, viewers: 0, watch: false, loadout:null });
@@ -3357,6 +3449,7 @@ function netRecv(m) {
       if (!net.watch) maybeStart(m);
       break;
     case 'start': case 'resume': case 'sync': {
+      net.settled={gid:m.gid,n:m.n};
       const es = net.es, deadline = m.remaining === null ? Infinity : Date.now() + m.remaining;
       enqueue(() => {
         if (net.es !== es || !net.room) return;
@@ -3394,11 +3487,13 @@ function netRecv(m) {
       enqueue(async () => {
         if (es !== net.es || net.watch || !net.started || S.gid !== m.gid || m.n !== S.n + 1) return;
         net.waiting = true;
-        await perform(m.act, m.expired);
+        await perform(m.act, m.expired, finishFeedback(m));
         if (es !== net.es || S.gid !== m.gid) return;
         S.n = m.n;
-        const result = await netSend({ t: 'sync', gid: S.gid, n: S.n, state: snap() });
-        if (result.err && es === net.es) connect();
+        if(net.settled?.gid===m.gid && net.settled.n>=m.n) return;
+        netSend({ t:'sync', gid:S.gid, n:S.n, state:snap() }).then(result=>{
+          if(result.err && es===net.es && S?.gid===m.gid && S.n===m.n && net.waiting) connect();
+        });
       });
       break;
     }
@@ -3435,6 +3530,7 @@ function setTab(games) {
   $('#peopleTab').classList.toggle('selected', !games);
 }
 function renderRoster() {
+  if (!lobbyEl.classList.contains('on')) return;
   const people = $('#people'), games = $('#games');
   people.replaceChildren(); games.replaceChildren();
   $('#peopleTab span').textContent = net.people.length;
@@ -3728,7 +3824,7 @@ function renderPlates() {
   plateOp.innerHTML = publicPlate(o);
   plateMe.className = 'plate me ' + me + (myTurn ? ' turn' : '');
   if (net.watch) { plateMe.innerHTML = publicPlate(me); return; }
-  plateMe.innerHTML = `<span class="sealK">${CH[me].K}</span><span class="who">${esc(pname(me))}</span><span class="gems">${gemsHTML(me)}</span><span class="mana">${S.mana[me]}/${S.maxMana[me]}</span>${badgesHTML(me)}<span class="sp"></span><span class="cnt nar">库 ${S.deck[me].length}</span><button type="button" class="emoBtn" id="bEmo" aria-label="喊话">嘲</button><button type="button" id="bEnd" class="endBtn${can ? ' can' : ''}${can && S.movesLeft <= 0 ? ' pulse' : ''}"${can ? '' : ' disabled'}>${S.winner ? '已结束' : myTurn ? '结束回合' : '对手回合'}</button>`;
+  plateMe.innerHTML = `<span class="sealK">${CH[me].K}</span><span class="who">${esc(pname(me))}</span><span class="gems">${gemsHTML(me)}</span><span class="mana">${S.mana[me]}/${S.maxMana[me]}</span>${badgesHTML(me)}<span class="sp"></span><span class="cnt nar">库 ${S.deck[me].length}</span><button type="button" class="emoBtn" id="bEmo" aria-label="喊话">嘲</button><button type="button" id="bEnd" class="endBtn${can ? ' can' : ''}${can && S.movesLeft <= 0 ? ' pulse' : ''}"${can ? '' : ' disabled'}>${S.winner ? '已结束' : net.feedback?.a.k==='end' ? '换手中…' : net.waiting && myTurn && !S.busy ? '同步中…' : myTurn ? '结束回合' : '对手回合'}</button>`;
   pileEl.innerHTML = `<span><b>${S.deck[me].length}</b>牌库</span>`;
 }
 plateMe.addEventListener('click', e => {
@@ -3762,6 +3858,7 @@ function toast(msg) {
   setTimeout(setHint, 1550);
 }
 function refreshUI(deal = true) {
+  idleBoard=null;
   if (!S) return;
   updatePlans(); renderPlates(); syncHand(deal); setHint(); renderNetTag();
 }
@@ -3878,7 +3975,8 @@ function start() {
 }
 
 // 书法字体到了以后，重画棋子、河界和牌面
-if (document.fonts && document.fonts.load) {
+// The optional web font must not hold up the lobby on a slow network.
+function loadCalligraphy() {
   const chars = '帅仕相马车炮兵龙将士象卒楚河汉界泰山火牢叛替关鹿是你的回合对手将军？！皇猴冰吉凶哞吱饼魔乱舞妖鬼' + SKILLS.map(s => s.glyph).join('');
   document.fonts.load('32px "Ma Shan Zheng"', chars).then(list => {
     if (!list || !list.length) return;
@@ -3893,6 +3991,13 @@ if (document.fonts && document.fonts.load) {
 
 const builder=window.createDeckBuilder({root:$('#deckEntry'),skills:SKILLS.filter(sk=>!sk.tok),art});
 start();
+if (document.fonts?.load) {
+  const fonts=document.createElement('link');
+  fonts.rel='stylesheet';
+  fonts.href='https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&display=swap';
+  fonts.onload=loadCalligraphy;
+  document.head.append(fonts);
+}
 function openBook() {
   const book=$('#book'); book.replaceChildren();
   const list=SKILLS.filter(k=>k.secret || ['地势','变身'].includes(k.cat));

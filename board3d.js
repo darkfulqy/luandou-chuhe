@@ -60,7 +60,6 @@ window.createBoard3D = function createBoard3D(canvas, T, width, height) {
   // Keeping the frame buffer allows a scissored refresh of just the waves.
   // Skip all pieces away from the animated strip rather than submitting their meshes every tick.
   let cadence=1/25;
-  const outside=[];
   function tick(time, reduced) {
     if (reduced || !ground || time<nextTick) return;
     const late=time-nextTick;
@@ -68,12 +67,12 @@ window.createBoard3D = function createBoard3D(canvas, T, width, height) {
     nextTick=time+cadence;
     water.update({width:waterWidth,time});
     standards(time);
-    for(const obj of outside) obj.visible=false;
+    for(const b of batches) b.mesh.count=b.near;
     renderer.setScissor(0,height/2-strip,width,strip*2);
     renderer.setScissorTest(true);
     renderer.render(scene,camera);
     renderer.setScissorTest(false);
-    for(const obj of outside) obj.visible=true;
+    for(const b of batches) b.mesh.count=b.total;
   }
 
   const shadowCanvas=document.createElement('canvas');
@@ -82,23 +81,74 @@ window.createBoard3D = function createBoard3D(canvas, T, width, height) {
   shade.addColorStop(0,'#080301e8'); shade.addColorStop(.58,'#0b0503ae'); shade.addColorStop(1,'#09050300');
   ctx.fillStyle=shade;ctx.fillRect(0,0,96,96);
   const shadow=new T.MeshBasicMaterial({map:texture(shadowCanvas),transparent:true,depthWrite:false});
-  const pieces=[], rocks=[], faces=new Map();
-  function coin(parent,r1,r2,z,h,mat) {
-    const mesh=add(parent,shape('disc'+[r1,r2,h],()=>new T.CylinderGeometry(r1,r2,h,48)),mat,0,0,z);
-    mesh.rotation.x=Math.PI/2;
-    return mesh;
+  // Bodies share the same geometry. One instanced draw per material layer,
+  // plus one per distinct face, replaces eight individual draws per piece.
+  const rocks=[], faces=new Map(), batches=[];
+  const matrix=new T.Matrix4(), vector=new T.Vector3(), ink=new T.Color();
+  const capacity=110; // 11 files x 10 ranks
+  function batch(geo,material,colored=false) {
+    const mesh=new T.InstancedMesh(geo,material,capacity);
+    mesh.frustumCulled=false;
+    mesh.count=0;
+    table.add(mesh);
+    const b={mesh,near:0,total:0};
+    batches.push(b);
+    b.write=(at,near,color)=>{
+      const i=b.total++;
+      mesh.setMatrixAt(i,at);
+      if(colored) mesh.setColorAt(i,ink.setHex(color));
+      if(near) b.near++;
+    };
+    return b;
   }
-  function newPiece() {
-    const body=new T.Group(); table.add(body);
-    const contact=add(table,plane,shadow,0,0,.45);
-    const foot=coin(body,26,24,2.1,4,ebony);
-    coin(body,26.4,26,4.8,1.4,gold);
-    const barrel=coin(body,26,26.4,9,7,base);
-    coin(body,26.4,26,13,1.5,gold);
-    const lip=coin(body,24,26.4,15,3,base);
-    const face=add(body,shape('face',()=>new T.CircleGeometry(25,64)),null,0,0,16.6);
-    const ring=add(body,shape('rim',()=>new T.TorusGeometry(24.8,.86,7,56)),gold,0,0,16.6);
-    return { body,contact,foot,barrel,lip,face,ring };
+  function coin(r1,r2,z,h,closed=false) {
+    return new T.CylinderGeometry(r1,r2,h,36,1,!closed).rotateX(Math.PI/2).translate(0,0,z);
+  }
+  const shadows=batch(plane,shadow);
+  const foot=batch(coin(26,24,2.1,4),paint(0xffffff),true);
+  const stripe=batch(coin(26.4,26,4.8,1.4),gold);
+  const barrel=batch(coin(26,26.4,9,7),paint(0xffffff),true);
+  const trim=batch(coin(26.4,26,13,1.5),gold);
+  const lip=batch(coin(24,26.4,15,3,true),paint(0xffffff),true);
+  const rimBatch=batch(new T.TorusGeometry(24.8,.86,5,40).translate(0,0,16.6),paint(0xffffff,true),true);
+  const top=new T.CircleGeometry(25,40).translate(0,0,16.6);
+  function arrange(tokens,faceFor,tilt,scale) {
+    for(const b of batches) b.near=b.total=0;
+    const limit=strip/scale, ct=Math.cos(tilt);
+    // Put the pieces touching the animated band first. On idle ticks only that
+    // prefix is drawn, including extra height for lifted and giant pieces.
+    const near=[],far=[];
+    for(const p of tokens) {
+      const distance=Math.abs(height/2-p.y)*ct;
+      (distance<=limit+50*p.scale+1.3*p.lift?near:far).push(p);
+    }
+    for(const list of [near,far]) for(const p of list) {
+      const visible=list===near, x=p.x-width/2, y=height/2-p.y;
+      const red=p.side==='r', color=p.gold?0xa45a0d:red?0x9f1b13:0x263446;
+      const radius=77*p.scale+p.lift*.28;
+      matrix.makeScale(radius,radius,1).setPosition(x+3+p.lift*.18,y-4-p.lift*.24,.45);
+      shadows.write(matrix,visible);
+      matrix.makeRotationZ(-p.rot).scale(vector.set(p.scale*Math.abs(p.sx),p.scale,p.scale)).setPosition(x,y,p.lift);
+      foot.write(matrix,visible,red?0x59120d:0x141b23);
+      stripe.write(matrix,visible);
+      barrel.write(matrix,visible,color);
+      trim.write(matrix,visible);
+      lip.write(matrix,visible,color);
+      rimBatch.write(matrix,visible,p.size===1?0xffdd54:p.size===-1?0x6af9e3:red?0xffce78:0xb5d3e5);
+      if(!faces.has(p.key)) {
+        const face=batch(top,new T.MeshBasicMaterial({map:texture(faceFor(p)),transparent:true}));
+        face.mesh.renderOrder=1;
+        faces.set(p.key,face);
+      }
+      faces.get(p.key).write(matrix,visible);
+    }
+    for(const {mesh,total} of batches) {
+      mesh.visible=total>0;
+      mesh.count=total;
+      if(!total) continue;
+      mesh.instanceMatrix.needsUpdate=true;
+      if(mesh.instanceColor) mesh.instanceColor.needsUpdate=true;
+    }
   }
   function mountain() {
     const group=new T.Group();table.add(group);
@@ -119,7 +169,6 @@ window.createBoard3D = function createBoard3D(canvas, T, width, height) {
     water.update({width:waterWidth,time:frame.time,reduce:frame.reduced});
     standards(frame.reduced ? 0 : frame.time,frame);
     nextTick=frame.time+cadence;
-    outside.length=0;
     banks.position.y=-banks.position.z*Math.tan(tilt);
     if (board !== ground) {
       removeScenery?.(); removeRelics?.();
@@ -137,27 +186,7 @@ window.createBoard3D = function createBoard3D(canvas, T, width, height) {
       surface.material.map.needsUpdate=true;
       banks.material.map.needsUpdate=true;
     }
-    for (let i=0;i<Math.max(tokens.length,pieces.length);i++) {
-      const slot=pieces[i] ||= newPiece();
-      const p=tokens[i];
-      slot.body.visible=slot.contact.visible=!!p;
-      if (!p) continue;
-      const {body,contact,foot,barrel,lip,face,ring}=slot;
-      const x=p.x-width/2, y=height/2-p.y;
-      body.position.set(x,y,p.lift);
-      body.rotation.z=-p.rot;
-      body.scale.set(p.scale*Math.abs(p.sx),p.scale,p.scale);
-      contact.position.set(x+3+p.lift*.18,y-4-p.lift*.24,.45);
-      contact.scale.setScalar(77*p.scale+p.lift*.28);
-      const distance=Math.abs(y)*Math.cos(tilt);
-      if (distance>strip/scale+50*p.scale+1.3*p.lift) outside.push(body,contact);
-      const red=p.side==='r', color=p.gold?0xa45a0d:red?0x9f1b13:0x263446;
-      foot.material=paint(red?0x59120d:0x141b23);
-      barrel.material=lip.material=paint(color);
-      ring.material=paint(p.size===1?0xffdd54:p.size===-1?0x6af9e3:red?0xffce78:0xb5d3e5,true);
-      if (!faces.has(p.key)) faces.set(p.key,new T.MeshBasicMaterial({map:texture(faceFor(p)),transparent:true}));
-      face.material=faces.get(p.key);
-    }
+    arrange(tokens,faceFor,tilt,scale);
     for(let i=0;i<Math.max(hills.length,rocks.length);i++) {
       const m=rocks[i] ||= mountain(); m.visible=!!hills[i];
       if(m.visible) m.position.set(hills[i].x-width/2,height/2-hills[i].y,1);
@@ -165,7 +194,11 @@ window.createBoard3D = function createBoard3D(canvas, T, width, height) {
     renderer.render(scene,camera);
   }
   function clearFaces() {
-    for (const face of faces.values()) { face.map.dispose();face.dispose(); }
+    for (const b of faces.values()) {
+      table.remove(b.mesh); b.mesh.dispose();
+      b.mesh.material.map.dispose(); b.mesh.material.dispose();
+      batches.splice(batches.indexOf(b),1);
+    }
     faces.clear();
   }
   return { render, clearFaces, tick, impulse:water.impulse };
