@@ -128,3 +128,10 @@ test('暗谋只查巨子新增占格，守株先于金蝉与借箭并在原地�
   }, {plans,sweep});
   expect(result).toEqual({frozen:2, count:4, target:'b', left:['jctq','ccjj']});
 });
+
+test('四格巨子只算一个炮架，炮不能越过前半枚再吃后半枚',async({page})=>{
+  await position(page,[...kings, giant, ['b','C',9,5],['r','R',2,5]],'b');
+  const moves=await page.evaluate(()=>__qi.movesOf(__qi.B[9][5]));
+  expect(moves).not.toContainEqual([5,5]);
+  expect(moves).toContainEqual([2,5]);
+});

@@ -867,8 +867,10 @@ function movesOf(p, noK) {
       for (const [dr, dc] of D4) {
         let rr = r + dr, cc = c + dc;
         while (inB(rr, cc) && !rock(rr,cc) && !B[rr][cc]) { out.push([rr, cc]); rr += dr; cc += dc; }
-        if (rock(rr,cc)) continue;
-        rr += dr; cc += dc;
+        if (!inB(rr,cc) || rock(rr,cc)) continue;
+        // A giant spans two intersections along a file but is one cannon screen.
+        const screen = B[rr][cc];
+        do { rr+=dr; cc+=dc; } while (inB(rr,cc) && B[rr][cc]===screen);
         while (inB(rr, cc) && !rock(rr,cc) && !B[rr][cc]) { rr += dr; cc += dc; }
         if (inB(rr, cc) && !rock(rr,cc) && B[rr][cc] && canTake(B[rr][cc])) out.push([rr, cc]);
       }
@@ -1756,8 +1758,8 @@ function fireGroup(side, start) {       // 火烧连营：八方相连的敌子�
   const seen = new Set([start]), out = [[start, 0]], q = [[start, 0]];
   while (q.length) {
     const [p, d] = q.shift();
-    for (const [dr, dc] of D8) {
-      const r = p.r + dr, c = p.c + dc; if (!inB(r, c)) continue;
+    for (const [i,j] of footprint(p)) for (const [dr, dc] of D8) {
+      const r = i + dr, c = j + dc; if (!inB(r, c)) continue;
       const n = B[r][c];
       if (n && n.side !== side && vuln(n) && !seen.has(n)) { seen.add(n); q.push([n, d + 1]); out.push([n, d + 1]); }
     }
@@ -1933,7 +1935,7 @@ const SKILLS = [
   { id: 'hsqj', name: '横扫千军', cost: 4, cat: '攻', glyph: '扫', color: '#ffc857', short: '清空一整条横线的敌子',
     desc: '一刀横斩，选中的那条横线上所有敌子全部扫飞。', lore: '杜甫《醉歌行》：笔阵独扫千人军。',
     steps: [{ kind: 'cell', hover: 'row', hint: '选一条横线' }],
-    ai: s => { let b = -1, bs = 0; for (let r = 0; r < ROWS; r++) { const v = sum(B[r], p => p && p.side !== s && vuln(p) ? VAL[p.type] : 0); if (v > bs) { bs = v; b = r; } } return b >= 0 ? [{ r: b, c: 4 }] : null; },
+    ai: s => { let b = -1, bs = 0; for (let r = 0; r < ROWS; r++) { const v = sum([...new Set(B[r])], p => p && p.side !== s && vuln(p) ? VAL[p.type] : 0); if (v > bs) { bs = v; b = r; } } return b >= 0 ? [{ r: b, c: 4 }] : null; },
     async run(s, [t]) {
       const y = cy(t.r), vb = bounds(), ts = [...new Set(B[t.r].filter(p => p && p.side !== s && vuln(p)))].sort((a, b) => a.x - b.x);
       sfx.charge(); await sleep(260);
@@ -1950,7 +1952,7 @@ const SKILLS = [
   { id: 'srpz', name: '势如破竹', cost: 3, cat: '攻', glyph: '竹', color: '#8dff9a', short: '劈开一整条纵线的敌子',
     desc: '一刀竖劈到底，选中的那条纵线上所有敌子一分为二。', lore: '《晋书·杜预传》：譬如破竹，数节之后，皆迎刃而解。',
     steps: [{ kind: 'cell', hover: 'col', hint: '选一条纵线' }],
-    ai: s => { let b = -1, bs = 0; for (let c = 0; c < COLS; c++) { let v = 0; for (let r = 0; r < ROWS; r++) { const p = B[r][c]; if (p && p.side !== s && vuln(p)) v += VAL[p.type]; } if (v > bs) { bs = v; b = c; } } return b >= 0 ? [{ r: 4, c: b }] : null; },
+    ai: s => { let b = -1, bs = 0; for (let c = 0; c < COLS; c++) { let v = 0; for (let r = 0; r < ROWS; r++) { const p = B[r][c]; if (p && p.r===r && p.side !== s && vuln(p)) v += VAL[p.type]; } if (v > bs) { bs = v; b = c; } } return b >= 0 ? [{ r: 4, c: b }] : null; },
     async run(s, [t]) {
       const x = cx(t.c), vb = bounds(), up = isBottom(s), ts = [];
       for (let r = 0; r < ROWS; r++) { const p = B[r][t.c]; if (p && p.side !== s && vuln(p) && !ts.includes(p)) ts.push(p); }
