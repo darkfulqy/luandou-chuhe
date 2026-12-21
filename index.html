@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>乱斗楚河 成语大招象棋</title>
-<meta name="claude:search" content="乱斗楚河是一款成语卡牌象棋小游戏。玩家在中国象棋棋盘上走棋，同时从牌库抽牌、花气珠打出草木皆兵、火烧连营、泰山压顶、群魔乱舞、黄袍加身等 38 种成语技能牌，有随机连放、冰冻全场、将帅变身、回气、抽牌偷牌等花样，吃掉对方将帅获胜。可以打电脑；通过自带的游戏服务器打开时可以开房间和朋友联机对战。黑漆棋盘配金线，手牌是带插画的立体卡牌，技能有大字幕、粒子特效、震屏和合成音效。也可以叫技能象棋、大招象棋、卡牌象棋。">
+<meta name="claude:search" content="乱斗楚河是一款成语卡牌象棋小游戏。玩家在中国象棋棋盘上走棋，同时从牌库抽牌、花气珠打出草木皆兵、火烧连营、泰山压顶、群魔乱舞、黄袍加身等 49 种成语技能牌，有随机连放、冰冻全场、将帅变身、回气、抽牌偷牌等花样，吃掉对方将帅获胜。可以打电脑；通过自带的游戏服务器打开时可以开房间和朋友联机对战。黑漆棋盘配金线，手牌是带插画的立体卡牌，技能有大字幕、粒子特效、震屏和合成音效。也可以叫技能象棋、大招象棋、卡牌象棋。">
 <link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&display=swap" rel="stylesheet">
 <style>
 :root{
@@ -282,6 +282,33 @@ body.narrow .plate{gap:5px}
   #splash .chars span{animation:fadeIn .2s both}
   #splash .band::after,.front.q4::after,.endBtn.pulse,#aim .line{animation:none}
 }
+#model{width:100%;height:100%;position:absolute;inset:0;pointer-events:none}
+.boardWrap{background:radial-gradient(ellipse at 46% 34%,#352618,#0f0c09 76%);box-shadow:inset 0 0 26px #0008}
+#cv{position:relative}
+#bar{display:grid;gap:4px;padding:1px 0;font-size:12px}
+#bar button{border:1px solid #674c34;background:#2a1e14;border-radius:6px;color:#f5cf92;padding:4px 7px;cursor:pointer;white-space:nowrap}
+#bar button:hover{border-color:#e7bd81}
+#bar button:disabled{opacity:.5;cursor:default}
+.mapbar,.planbar,.guideTop{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.mapbar strong{font:600 12px var(--body);color:#f5d8a1;white-space:nowrap}
+#landInfo{color:#86d9d0;margin-right:auto}
+.planbar{justify-content:space-between;color:#ba9dd3}
+#bar #minePlans{background:#25182d;color:#e8c5ff;border:1px solid #754782;overflow:hidden;text-overflow:ellipsis;max-width:77%;padding:2px 7px}
+#bar #guide{color:#ffdf92;border-color:#bc8d47}
+#guideDialog{position:fixed;max-width:min(740px,96vw);width:100%;max-height:86dvh;padding:0 18px 20px;background:#1b130f;color:#e9d2b4;border:1px solid #a07a47;border-radius:16px}
+#guideDialog::backdrop{background:#0c0806cb}
+.guideTop{position:sticky;top:0;padding:14px 0;background:#1b130f;justify-content:space-between;z-index:1}
+.guideTop b{font:28px var(--disp);color:#ffe1a3}
+#guideDialog p{margin:0 0 12px;color:#c0a886;font-size:13px}
+#book{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,266px),1fr));gap:9px}
+#book article{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid #53402f;border-radius:10px;background:#251a13;font-size:12px}
+#book canvas{width:78px;height:62px;object-fit:cover;border-radius:5px}
+#book article b{display:block;font-size:15px;margin-bottom:3px}
+#book article.active{border-color:#cb94e5;background:#302039}
+@media(max-width:520px){#bar,#bar strong{font-size:11px}#bar button{padding:4px 5px}.mapbar{gap:3px}}
+@media(max-width:400px){#landInfo:not(:empty){order:5;width:100%}.mapbar strong{margin-right:auto}}
+
+
 </style>
 </head>
 <body>
@@ -299,8 +326,24 @@ body.narrow .plate{gap:5px}
   </header>
   <main class="main">
     <section class="boardCol" id="boardCol">
+        <div id="bar">
+        <div class="mapbar">
+          <strong id="mapSize">9 × 10</strong><span id="landInfo"></span>
+          <button id="perspective">切换俯视</button>
+          <button id="zoomOut" aria-label="缩小视图">−</button><button id="zoomIn" aria-label="放大视图">＋</button>
+          <button id="camReset">复位</button><button id="guide">新牌图鉴</button>
+        </div>
+        <div class="planbar"><button id="minePlans">我的暗谋 0/3</button><span id="theirPlans">对方暗谋 0</span></div>
+      </div>
+      <dialog id="guideDialog" aria-labelledby="bookTitle">
+        <div class="guideTop"><b id="bookTitle">山河与暗谋</b><button id="closeBook" class="btn strong">关闭</button></div>
+        <p>拖动棋盘旋转视角，滚轮缩放。每方可布置三道不同的暗谋，触发一次即消失。打开图鉴时仍会计时。</p>
+        <div id="book"></div>
+      </dialog>
+
       <div class="plate op" id="plateOp"></div>
       <div class="boardWrap">
+        <canvas id="model" aria-hidden="true"></canvas>
         <canvas id="cv" aria-label="象棋棋盘"></canvas>
         <div id="hint"><span id="hintTxt"></span><button type="button" class="x" id="hintX">取消</button></div>
         <div id="over"><div class="ttl" id="overTtl"></div><div class="sub2" id="overSub"></div><button type="button" class="go" id="bAgain">再来一局</button></div>
@@ -326,7 +369,7 @@ body.narrow .plate{gap:5px}
     <div class="hero">
       <div class="heroText"><div class="eyebrow"><i>棋</i> 成语卡牌象棋</div>
       <h2 id="lobbyTtl">乱斗楚河</h2>
-      <div class="tagline">一局三十八计，一招扭转乾坤。</div></div>
+      <div class="tagline">山河入局，落子藏谋。</div></div>
       <div class="duel" aria-hidden="true"><i>将</i><i>帅</i></div>
     </div>
     <div class="hallContent">
@@ -363,12 +406,16 @@ body.narrow .plate{gap:5px}
   </div>
 </div>
 
+<script src="rules.js"></script>
+<script src="vendor/three.min.js"></script>
+<script src="board3d.js"></script>
 <script>
 (() => {
 'use strict';
 
 /* ================= 基础 ================= */
-const COLS = 9, ROWS = 10, CELL = 64, MX = 48, MY = 48;
+let COLS = 9;
+const ROWS = 10, CELL = 64, MX = 48, MY = 48;
 const W = MX * 2 + CELL * 8, H = MY * 2 + CELL * 9;   // 棋盘逻辑尺寸 608 x 672
 const PR = 27, SPR = PR * 2 + 14, TAU = Math.PI * 2, CARD_R = 17.4 / 12.4, HAND_MAX = 8;
 const KAI = '"Kaiti SC","STKaiti","KaiTi","BiauKai",serif';
@@ -388,11 +435,12 @@ const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;
 const easeOut = k => 1 - Math.pow(1 - k, 3);
 const easeIn = k => k * k * k;
 const easeInOut = k => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+const easeJump = k => 4*k*(1-k);
 const easeBack = k => { const c = 1.70158; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };
 
 // 谁在屏幕下方：自己。联机执黑时整盘翻过来画，逻辑坐标不变。
 let flip = false, me = 'r';
-const cx = c => MX + (flip ? 8 - c : c) * CELL, cy = r => MY + (flip ? 9 - r : r) * CELL;
+const cx = c => W/2 + (c-(COLS-1)/2) * (flip ? -CELL : CELL), cy = r => MY + (flip ? 9 - r : r) * CELL;
 const isBottom = s => (s === 'r') !== flip;
 const opp = s => s === 'r' ? 'b' : 'r';
 const NAME = { r: '红方', b: '黑方' };
@@ -550,11 +598,19 @@ const BACK = ['R', 'H', 'E', 'A', 'K', 'A', 'E', 'H', 'R'];
 function mk(side, type, r, c) {
   return { id: uid++, side, type, r, c, x: cx(c), y: cy(r), scale: 1, sx: 1, rot: 0, alpha: 1, z: 0, frozen: 0, shield: 0, tired: false, dead: false, skinS: null, skinT: null, form: '', formT: 0, ice: 0, skinF: null };
 }
-function homeSlots(side) {
+function homeSlots(side, width = COLS) {
   const base = side === 'r' ? 9 : 0, d = side === 'r' ? -1 : 1, o = [];
   BACK.forEach((t, c) => o.push({ type: t, r: base, c }));
   o.push({ type: 'C', r: base + 2 * d, c: 1 }, { type: 'C', r: base + 2 * d, c: 7 });
   for (let c = 0; c < 9; c += 2) o.push({ type: 'P', r: base + 3 * d, c });
+  const offset=(width-9)/2;
+  for(const p of o) {
+    p.c += offset;
+    if (p.c<0 || p.c>=width) {
+      p.c=clamp(p.c,0,width-1);
+      if(p.type==='R') p.r+=d;
+    }
+  }
   return o;
 }
 function put(p, r, c) { if (B[p.r][p.c] === p) B[p.r][p.c] = null; B[r][c] = p; p.r = r; p.c = c; }
@@ -570,7 +626,7 @@ const foes = s => all().filter(p => p.side !== s);
 const king = s => all().find(p => p.side === s && p.type === 'K');
 const vuln = p => p.type !== 'K' && !p.shield;          // 将帅和"一夫当关"的棋子不吃技能
 const targets = s => foes(s).filter(vuln);
-const palace = (r, c) => (c < 3 || c > 5) ? 0 : (r <= 2 ? 1 : (r >= 7 ? 2 : 0));
+const palace = (r, c) => (Math.abs(c-(COLS-1)/2) > 1) ? 0 : (r <= 2 ? 1 : (r >= 7 ? 2 : 0));
 const cellsAround = (r, c) => { const a = []; for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) if (inB(r + dr, c + dc)) a.push([r + dr, c + dc]); return a; };
 const canAct = () => !!S && !S.busy && !S.winner && S.turn === me && Date.now() < deadline &&
   (cfg.mode !== 'net' || (net.started && net.conn && !net.watch && !net.waiting));
@@ -587,7 +643,7 @@ function movesOf(p, noK) {
   const out = [], { r, c, side, type } = p;
   const canTake = t => t.side !== side && !t.shield && !(noK && t.type === 'K');
   const add = (rr, cc) => {            // 返回 true 表示这格是空的，可以继续滑
-    if (!inB(rr, cc)) return false;
+    if (!inB(rr, cc) || rock(rr,cc)) return false;
     const t = B[rr][cc];
     if (!t) { out.push([rr, cc]); return true; }
     if (canTake(t)) out.push([rr, cc]);
@@ -598,7 +654,7 @@ function movesOf(p, noK) {
     for (const [dr, dc] of [[2, 1], [2, -1], [-2, 1], [-2, -1], [1, 2], [1, -2], [-1, 2], [-1, -2]]) {
       if (leg) {
         const lr = r + (Math.abs(dr) === 2 ? dr / 2 : 0), lc = c + (Math.abs(dc) === 2 ? dc / 2 : 0);
-        if (!inB(lr, lc) || B[lr][lc]) continue;
+        if (!inB(lr, lc) || rock(lr,lc) || B[lr][lc]) continue;
       }
       add(r + dr, c + dc);
     }
@@ -610,16 +666,17 @@ function movesOf(p, noK) {
     case 'C':
       for (const [dr, dc] of D4) {
         let rr = r + dr, cc = c + dc;
-        while (inB(rr, cc) && !B[rr][cc]) { out.push([rr, cc]); rr += dr; cc += dc; }
+        while (inB(rr, cc) && !rock(rr,cc) && !B[rr][cc]) { out.push([rr, cc]); rr += dr; cc += dc; }
+        if (rock(rr,cc)) continue;
         rr += dr; cc += dc;
-        while (inB(rr, cc) && !B[rr][cc]) { rr += dr; cc += dc; }
-        if (inB(rr, cc) && canTake(B[rr][cc])) out.push([rr, cc]);
+        while (inB(rr, cc) && !rock(rr,cc) && !B[rr][cc]) { rr += dr; cc += dc; }
+        if (inB(rr, cc) && !rock(rr,cc) && B[rr][cc] && canTake(B[rr][cc])) out.push([rr, cc]);
       }
       break;
     case 'E':
       for (const [dr, dc] of [[2, 2], [2, -2], [-2, 2], [-2, -2]]) {
         const rr = r + dr, cc = c + dc;
-        if (!inB(rr, cc) || B[r + dr / 2][c + dc / 2]) continue;
+        if (!inB(rr, cc) || rock(r+dr/2,c+dc/2) || B[r + dr / 2][c + dc / 2]) continue;
         if ((r <= 4) !== (rr <= 4)) continue;       // 不过河
         add(rr, cc);
       }
@@ -644,8 +701,8 @@ function movesOf(p, noK) {
       }
       if (!noK) for (const dr of [1, -1]) {         // 对脸飞将
         let rr = r + dr;
-        while (inB(rr, c) && !B[rr][c]) rr += dr;
-        if (inB(rr, c)) { const t = B[rr][c]; if (t.type === 'K' && t.side !== side && !t.shield) out.push([rr, c]); }
+        while (inB(rr, c) && !rock(rr,c) && !B[rr][c]) rr += dr;
+        if (inB(rr, c) && !rock(rr,c)) { const t = B[rr][c]; if (t.type === 'K' && t.side !== side && !t.shield) out.push([rr, c]); }
       }
       break;
     }
@@ -656,11 +713,13 @@ function movesOf(p, noK) {
       break;
     }
   }
-  return out;
+  if (p.size===1) for(const [dr,dc] of D8) add(r+dr,c+dc);
+  if (p.size===-1) knight(false);
+  return p.size ? [...new Map(out.map(q=>[q.join(','),q])).values()] : out;
 }
 function attackedBy(side) {
   const set = new Set();
-  for (const p of mine(side)) for (const [r, c] of movesOf(p)) set.add(r * 9 + c);
+  for (const p of mine(side)) for (const [r, c] of movesOf(p)) set.add(r * COLS + c);
   return set;
 }
 
@@ -1019,6 +1078,7 @@ function sprite(side, type) {
   return sprites[key] = s;
 }
 function buildBoard() {
+  const W=tableWidth();
   const b = document.createElement('canvas'); b.width = W * dpr; b.height = H * dpr;
   const c = b.getContext('2d'); c.scale(dpr, dpr);
   const bg = c.createLinearGradient(0, 0, W, H);
@@ -1030,28 +1090,41 @@ function buildBoard() {
   }
   const vg = c.createRadialGradient(W / 2, H / 2, H * .25, W / 2, H / 2, H * .75);
   vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.45)'); c.fillStyle = vg; c.fillRect(0, 0, W, H);
-  const x0 = MX, x1 = MX + CELL * 8, y0 = MY, y1 = MY + CELL * 9, gx = i => MX + i * CELL, gy = i => MY + i * CELL;
+  const offset=(COLS-9)/2;
+  const river=c.createLinearGradient(0,H/2-31,0,H/2+31);
+  river.addColorStop(0,'#173332'); river.addColorStop(.5,'#195050'); river.addColorStop(1,'#102527');
+  c.fillStyle=river;c.fillRect(MX,H/2-31,W-MX*2,62);
+  c.strokeStyle='#a2efe638';c.lineWidth=1;
+  for(let i=0;i<38;i++) {
+    const x=MX+6+((i*83)%(W-2*MX-43)),y=H/2-26+((i*23)%52);
+    c.beginPath();c.moveTo(x,y);c.bezierCurveTo(x+10,y-6,x+18,y+6,x+35,y);c.stroke();
+  }
+  c.strokeStyle='#c49855';c.lineWidth=2;c.strokeRect(7,7,W-14,H-14);
+  c.strokeStyle='#795535';c.lineWidth=1;c.strokeRect(12,12,W-24,H-24);
+  for(const x of [18,W-18])for(const y of [18,H-18]){
+    c.save();c.translate(x,y);c.rotate(Math.PI/4);c.fillStyle='#d4a364';c.fillRect(-7,-7,14,14);c.fillStyle='#60301e';c.fillRect(-4,-4,8,8);c.restore();
+  }
+  const x0 = MX, x1 = MX + CELL * (COLS-1), y0 = MY, y1 = MY + CELL * 9, gx = i => MX + i * CELL, gy = i => MY + i * CELL;
   c.strokeStyle = 'rgba(227,184,102,.95)'; c.lineWidth = 3; c.strokeRect(x0 - 9, y0 - 9, x1 - x0 + 18, y1 - y0 + 18);
   c.lineWidth = 1.3; c.strokeStyle = 'rgba(227,184,102,.72)'; c.beginPath();
   for (let r = 0; r < ROWS; r++) { c.moveTo(x0, gy(r)); c.lineTo(x1, gy(r)); }
   for (let col = 0; col < COLS; col++) {
-    if (col === 0 || col === 8) { c.moveTo(gx(col), y0); c.lineTo(gx(col), y1); }
+    if (col === 0 || col === COLS-1) { c.moveTo(gx(col), y0); c.lineTo(gx(col), y1); }
     else { c.moveTo(gx(col), y0); c.lineTo(gx(col), gy(4)); c.moveTo(gx(col), gy(5)); c.lineTo(gx(col), y1); }
   }
-  for (const r of [0, 7]) { c.moveTo(gx(3), gy(r)); c.lineTo(gx(5), gy(r + 2)); c.moveTo(gx(5), gy(r)); c.lineTo(gx(3), gy(r + 2)); }
+  for (const r of [0, 7]) { c.moveTo(gx(3+offset), gy(r)); c.lineTo(gx(5+offset), gy(r + 2)); c.moveTo(gx(5+offset), gy(r)); c.lineTo(gx(3+offset), gy(r + 2)); }
   c.stroke();
   const star = (r, col) => {
     const x = gx(col), y = gy(r), d = 5, l = 11; c.beginPath();
     for (const sx of [-1, 1]) {
-      if ((sx < 0 && col === 0) || (sx > 0 && col === 8)) continue;
+      if ((sx < 0 && col === 0) || (sx > 0 && col === COLS-1)) continue;
       for (const sy of [-1, 1]) { c.moveTo(x + sx * d, y + sy * (d + l)); c.lineTo(x + sx * d, y + sy * d); c.lineTo(x + sx * (d + l), y + sy * d); }
     }
     c.stroke();
   };
-  [[2, 1], [2, 7], [7, 1], [7, 7]].forEach(a => star(a[0], a[1]));
-  for (let col = 0; col < 9; col += 2) { star(3, col); star(6, col); }
-  c.fillStyle = 'rgba(227,184,102,.42)'; c.font = dfont(36); c.textAlign = 'center'; c.textBaseline = 'middle';
-  c.fillText('楚　河', gx(2), (gy(4) + gy(5)) / 2 + 1); c.fillText('汉　界', gx(6), (gy(4) + gy(5)) / 2 + 1);
+  for(const side of ['r','b']) for(const h of homeSlots(side)) if(h.type==='C'||h.type==='P') star(h.r,h.c);
+  c.fillStyle = 'rgba(255,222,154,.88)'; c.font = dfont(36); c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillText('楚　河', gx(2+offset), (gy(4) + gy(5)) / 2 + 1); c.fillText('汉　界', gx(6+offset), (gy(4) + gy(5)) / 2 + 1);
   return b;
 }
 let boardImg = buildBoard();
@@ -1060,7 +1133,7 @@ function applyView(c) {
   c.translate(W / 2, H / 2); if (view.rot) c.rotate(view.rot); c.scale(view.zoom, view.zoom); c.translate(-W / 2, -H / 2);
 }
 function drawPiece(c, p) {
-  const s = p.scale; if (s < .01 || Math.abs(p.sx) < .01 || p.alpha < .01) return;
+  const s = p.scale * scaleOf(p); if (s < .01 || Math.abs(p.sx) < .01 || p.alpha < .01) return;
   const type = p.skinT || p.type, form = p.skinF != null ? p.skinF : p.form, look = type === 'K' && form ? 'K' + form : type;
   c.save(); c.translate(p.x, p.y); if (p.rot) c.rotate(p.rot); c.scale(s * p.sx, s); c.globalAlpha = p.alpha;
   if (type === 'L' || look === 'Ke') {
@@ -1110,7 +1183,7 @@ function drawTrap(c, t) {
 }
 function drawMarks(c) {
   if (S.last) for (const [r, cc] of [S.last.from, S.last.to]) bracket(c, cx(cc), cy(r));
-  for (const t of S.traps) drawTrap(c, t);
+  if(!net.watch) for (const t of plans[me]) if(t.id==='szdt') drawTrap(c,{...t,s:1});
   const T = S.targeting; if (!T) return;
   const st = T.skill.steps[T.picks.length], col = T.skill.color, h = S.hover, pulse = .55 + .45 * Math.sin(clock * 7);
   c.save();
@@ -1118,7 +1191,7 @@ function drawMarks(c) {
   if (st.hover) {
     if (h) {
       let x, y, w, hh;
-      if (st.hover === 'row') { x = MX - 34; y = cy(h.r) - CELL / 2; w = CELL * 8 + 68; hh = CELL; }
+      if (st.hover === 'row') { x = Math.min(cx(0),cx(COLS-1))-34; y = cy(h.r) - CELL / 2; w = CELL * (COLS-1) + 68; hh = CELL; }
       else if (st.hover === 'col') { x = cx(h.c) - CELL / 2; y = MY - 34; w = CELL; hh = CELL * 9 + 68; }
       else { x = cx(h.c) - CELL * 1.5; y = cy(h.r) - CELL * 1.5; w = CELL * 3; hh = CELL * 3; }
       c.globalAlpha = .2 + .12 * pulse; c.fillStyle = col; c.fillRect(x, y, w, hh);
@@ -1145,18 +1218,165 @@ function drawSel(c) {
   }
   c.restore();
 }
-function drawBoard() {
-  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
-  if (!S) return;
-  g.save(); applyView(g);
-  g.drawImage(boardImg, 0, 0, W, H);
-  drawMarks(g);
-  for (const f of fxs) if (f.under && f.t >= 0) { g.save(); f.draw(g, f.t); g.restore(); }
-  const ps = all().sort((a, b) => a.z - b.z);
-  for (const p of ps) drawPiece(g, p);
-  drawSel(g);
-  g.restore();
+const model = $('#model'), camera = { yaw:.055, tilt:.56, zoom:1, flat:false };
+let stage, stageTried=false, surface, surfaceKey='', renderKey='', fontVersion=0;
+function tableWidth() { return 96 + (COLS-1)*CELL; }
+function lens() {
+  const flat = camera.flat || !stage, w = tableWidth();
+  const yaw = (flat ? 0 : camera.yaw) + view.rot, tilt = flat ? 0 : camera.tilt;
+  const co=Math.cos(yaw), si=Math.sin(yaw), ct=Math.cos(tilt), st=Math.sin(tilt);
+  const wide=w*Math.abs(co)+H*Math.abs(si), high=ct*(w*Math.abs(si)+H*Math.abs(co));
+  const scale = Math.min((W-5)/wide, (H-(flat?0:46))/high) * (flat?1:camera.zoom) * view.zoom;
+  return { w,yaw,tilt,scale,co,si,ct,st };
 }
+function project(x,y,z=0) {
+  const {co,si,ct,st,scale}=lens(), dx=x-W/2,dy=y-H/2;
+  return [W/2+scale*(co*dx-si*dy), H/2+scale*(ct*(si*dx+co*dy)-st*z)];
+}
+function pickCell(x,y) {
+  const {co,si,ct,scale,st}=lens();
+  const u=(x-W/2)/scale, v=(y-H/2)/scale;
+  const at=z=>{
+    const d=(v+st*z)/ct;
+    return [co*u+si*d+W/2, co*d-si*u+H/2];
+  };
+  if (st && S) {
+    // Hit the elevated disk before testing the board plane.
+    for (const p of all()) {
+      const s=scaleOf(p), [px,py]=at(16.6*s + (p===S.sel?9:0));
+      if (Math.hypot(px-cx(p.c),py-cy(p.r)) < 26.5*s) return {r:p.r,c:p.c};
+    }
+  }
+  const [px,py]=at(0);
+  let c=Math.round((px-W/2)/CELL+(COLS-1)/2), r=Math.round((py-MY)/CELL);
+  if (flip) { c=COLS-1-c; r=9-r; }
+  return inB(r,c)?{r,c}:null;
+}
+function resetCamera() {
+  Object.assign(camera,{yaw:0,tilt:.56,zoom:1,flat:false});
+  if(!stage) camera.flat=true;
+  syncCamera();
+}
+function syncCamera() {
+  $('#perspective').textContent = camera.flat ? '开启 3D' : '切换俯视';
+  $('#perspective').disabled = !stage;
+  if (!stage) $('#perspective').textContent='平面模式';
+  $('#zoomIn').disabled=$('#zoomOut').disabled=camera.flat;
+  renderKey=surfaceKey='';
+  model.hidden=camera.flat; cv.style.touchAction=camera.flat?'manipulation':'none';
+  g.clearRect(0,0,cv.width,cv.height);
+}
+function initStage() {
+  if(stageTried) return;
+  stageTried=true;
+  try { stage=window.createBoard3D?.(model,window.THREE,W,H); } catch(e) { console.warn('3D unavailable',e); }
+  if (!stage) camera.flat=true;
+  syncCamera();
+}
+model.addEventListener('webglcontextlost',e=>{e.preventDefault();stage=null;camera.flat=true;syncCamera();});
+$('#perspective').onclick=()=>{camera.flat=!camera.flat;syncCamera();};
+$('#camReset').onclick=resetCamera;
+const zoomBy = n => { if (!camera.flat) camera.zoom=clamp(camera.zoom+n,.7,1.26); };
+$('#zoomIn').onclick=()=>zoomBy(.08);
+$('#zoomOut').onclick=()=>zoomBy(-.08);
+cv.addEventListener('wheel',e=>{ if (!camera.flat) { e.preventDefault();zoomBy(-Math.sign(e.deltaY)*.06); } },{passive:false});
+let dragView=null, turned=false;
+cv.addEventListener('pointerdown',e=>{
+  turned=false;
+  if(camera.flat || e.button!==0 || !e.isPrimary) return;
+  dragView={x:e.clientX,y:e.clientY,id:e.pointerId,yaw:camera.yaw,tilt:camera.tilt};
+  cv.setPointerCapture(e.pointerId);
+});
+cv.addEventListener('pointermove',e=>{
+  const q=dragView; if(!q || q.id!==e.pointerId) return;
+  const dx=e.clientX-q.x,dy=e.clientY-q.y;
+  if(!turned && Math.hypot(dx,dy)<7) return;
+  turned=true;
+  camera.yaw=clamp(q.yaw+dx*.006,-Math.PI,Math.PI);
+  camera.tilt=clamp(q.tilt+dy*.005,0,1);
+});
+for(const event of ['pointerup','pointercancel']) cv.addEventListener(event,()=>{dragView=null;});
+function paintLand(c) {
+  for(const t of S.terrain) {
+    const x=cx(t.c),y=cy(t.r), spring=t.kind==='spring', rockTile=t.kind==='rock';
+    const glow=rockTile?'#b5d4d4':spring?'#7affea':'#edb464';
+    c.save();c.translate(x,y);c.lineWidth=2;c.strokeStyle=glow;
+    c.fillStyle=rockTile?'#32494b':spring?'#126266':'#704529';
+    c.beginPath(); c.roundRect(-26,-26,52,52,10);c.fill();c.stroke();
+    if(!rockTile || camera.flat) {
+      c.font=dfont(27);c.textAlign='center';c.textBaseline='middle';c.fillStyle=glow;
+      c.fillText(rockTile?'山':spring?'泉':'泥',0,-2);
+      for(let j=0;j<t.life;j++)c.fillRect((j-(t.life-1)/2)*7-2,16,4,3);
+    }
+    c.restore();
+  }
+  for(const p of all()) if(p.size) {
+    c.save();c.strokeStyle=p.size>0?'#ffda62':'#68ffe3';c.lineWidth=2;
+    c.beginPath();c.arc(p.x,p.y,PR*scaleOf(p)+2,0,TAU);c.stroke();c.restore();
+  }
+  const step=S.targeting?.skill.steps[S.targeting.picks.length];
+  if(step?.land && S.hover) {
+    c.save(); c.fillStyle='#fff6af66';
+    for(const [r,col] of fieldCells(step.land,S.hover.r,S.hover.c)) c.fillRect(cx(col)-30,cy(r)-30,60,60);
+    c.restore();
+  }
+}
+function tokenFace(t) {
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=192;
+  const c=canvas.getContext('2d'); c.translate(96,96);c.scale(192/53,192/53);
+  const p=t.source;
+  drawPiece(c,{...p,scale:1,sx:1,rot:0,x:0,y:0,alpha:1,size:0});
+  if(p.shield || t.sub || p.size) {
+    c.strokeStyle=p.shield?'#ffdb69':t.sub?'#ff91bc':p.size>0?'#ffd763':'#60fbea';
+    c.lineWidth=2.4;c.beginPath();c.arc(0,0,21.5,0,TAU);c.stroke();
+  }
+  return canvas;
+}
+function drawBoard() {
+  if(!S) return;
+  initStage();
+  const f=lens(), ps=all().sort((a,b)=>a.z-b.z);
+  if(camera.flat) {
+    g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);g.save();
+    g.translate(W/2,H/2);g.scale(f.scale,f.scale);g.rotate(f.yaw);g.translate(-W/2,-H/2);
+    g.drawImage(boardImg,(W-f.w)/2,0,f.w,H);paintLand(g);drawMarks(g);
+    for(const effect of fxs) if(effect.under && effect.t>=0) {g.save();effect.draw(g,effect.t);g.restore();}
+    for(const p of ps) drawPiece(g,p);
+    drawSel(g);g.restore();return;
+  }
+  const under=fxs.some(t=>t.under && t.t>=0);
+  const stateKey=JSON.stringify([fontVersion,flip,COLS,S.n,S.gid,S.terrain,plans[me],S.sel?.id,S.last,
+    S.targeting && [S.targeting.uid,S.targeting.picks,S.hover],ps.filter(p=>p.size).map(p=>[p.r,p.c,p.size])]);
+  const tokens=ps.filter(p=>p.alpha>.03 && p.scale>.01 && Math.abs(p.sx)>.01).map(p=>{
+    const side=p.skinS||p.side,type=p.skinT||p.type,form=p.skinF??p.form;
+    const sub=type==='K' && S.sub[p.side];
+    const key=[side,type,form,p.frozen>0,!!p.ice,!!p.shield,p.tired,sub,p.size].join('/');
+    const motion=p.lift || (p.z ? 8 : 0);
+    return {key,side,gold:type==='L'||form==='e',source:p,x:p.x,y:p.y,scale:p.scale*scaleOf(p)*Math.sqrt(p.alpha),
+      sx:p.sx,rot:p.rot,lift:motion+(p===S.sel?9:0),size:p.size,sub};
+  });
+  const key=stateKey+JSON.stringify([f.yaw,f.scale,f.tilt,tokens.map(p=>[p.key,p.x,p.y,p.scale,p.rot,p.sx,p.lift])]);
+  if(key===renderKey && !under) return;
+  renderKey=under?'':key;
+  const dirty=under || stateKey!==surfaceKey;
+  if(dirty) {
+    // A texture's storage size is fixed after upload. Recreate it on board resize.
+    const ratio=1.6;
+    if(!surface || surface.width!==Math.round(f.w*ratio)) {
+      surface=document.createElement('canvas');
+      surface.width=Math.round(f.w*ratio); surface.height=Math.round(H*ratio);
+    }
+    const c=surface.getContext('2d');
+    c.setTransform(surface.width/f.w,0,0,surface.height/H,0,0);
+    c.drawImage(boardImg,0,0,f.w,H);
+    c.translate((f.w-W)/2,0); paintLand(c);drawMarks(c);
+    for(const effect of fxs) if(effect.under && effect.t>=0) {c.save();effect.draw(c,effect.t);c.restore();}
+    drawSel(c);surfaceKey=under?'':stateKey;
+  }
+  const hills=S.terrain.filter(t=>t.kind==='rock').map(t=>({x:cx(t.c),y:cy(t.r)}));
+  stage.render({...f,board:surface,dirty,tokens,hills,faceFor:tokenFace});
+}
+
 let fxDirty = false;
 function drawFx() {
   const busy = parts.length > 0 || ghosts.length > 0 || fxs.some(f => !f.under);
@@ -1164,7 +1384,8 @@ function drawFx() {
   fg.setTransform(1, 0, 0, 1, 0, 0); fg.clearRect(0, 0, fxCv.width, fxCv.height); fxDirty = busy;
   if (!busy) return;
   const s = geo.sc * fdpr; fg.setTransform(s, 0, 0, s, geo.ox * fdpr, geo.oy * fdpr);
-  fg.save(); applyView(fg);
+  fg.save();
+  const f=lens();fg.translate(W/2,H/2);fg.scale(f.scale,f.scale*f.ct);fg.rotate(f.yaw);fg.translate(-W/2,-H/2);
   for (const q of ghosts) drawGhost(fg, q);
   for (const f of fxs) if (!f.under && f.t >= 0) { fg.save(); f.draw(fg, f.t); fg.restore(); }
   drawParts(fg);
@@ -1184,7 +1405,152 @@ requestAnimationFrame(loop);
 // 页面在后台时 rAF 会停，补一个保底时钟，免得技能演到一半卡住
 setInterval(() => { const n = performance.now(); if (n - lastT > 150) frame(n); }, 60);
 
-/* ================= 38 张成语牌 ================= */
+/* ---------- 战场与暗谋 ---------- */
+let plans = Strategy.blank();
+const terrainAt = (r,c) => S?.terrain.find(x => x.r === r && x.c === c);
+const rock = (r,c) => terrainAt(r,c)?.kind === 'rock';
+const scaleOf = p => p.size === 1 ? 1.21 : p.size === -1 ? .63 : 1;
+const planSlot = (side,id) => plans[side].length < 3 && !plans[side].some(p => p.id === id);
+const planText = {
+  szdt:['守株待兔','兔','敌子途经埋伏点时截停，禁锢到其下回合结束，不损失棋子。'],
+  dntq:['对牛弹琴','琴','对手下一张牌失效，照常支付气珠。'],
+  jctq:['金蝉脱壳','蝉','敌方走棋吃你的非将帅棋子时，取消这步并消耗对方步数。'],
+  ccjj:['草船借箭','箭','敌方下次走炮时，你抽两张牌。'],
+  yydl:['以逸待劳','伏','敌子走棋渡过河界时，落地后禁锢至其下回合结束。'],
+  gagh:['隔岸观火','观','对方打出至少 4 费的牌时，你先抽两张牌。'],
+};
+function planCard(id) {
+  const [name,glyph,desc] = planText[id];
+  return { id, name, glyph, short:desc, desc, cost:2, cat:'暗谋', color:'#d6a4ff', secret:true,
+    lore:'暗中布置，触发一次后消失。每方最多三道暗谋，同名不可叠加。',
+    steps:id === 'szdt' ? [{kind:'empty',hint:'选一个空位设伏，只有你能看到位置'}] : undefined,
+    can:s => planSlot(s,id), why:s => plans[s].length >= 3 ? '三个暗谋位已满' : '已布下同名暗谋',
+    ai:s => {
+      if (!planSlot(s,id)) return null;
+      if (id !== 'szdt') return [];
+      const cells = foes(s).flatMap(p => movesOf(p).filter(([r,c]) => !B[r][c]));
+      if (!cells.length) return null;
+      const [r,c] = pick(cells); return [{r,c}];
+    },
+  };
+}
+function updatePlans() {
+  if (!S) return;
+  $('#mapSize').textContent = COLS + ' × 10';
+  const active = [...new Set(S.terrain.map(t => t.kind))];
+  $('#landInfo').textContent = active.map(k => ({rock:'山',mud:'泥',spring:'泉'})[k] +
+    Math.max(...S.terrain.filter(t => t.kind === k).map(t => t.life))).join(' ');
+  $('#minePlans').textContent = net.watch ? '红方暗谋 ' + plans.r.length :
+    plans[me].length ? plans[me].map(p => planText[p.id]?.[0] || '暗谋').join(' · ') : '我的暗谋 0/3';
+  $('#theirPlans').textContent = (net.watch ? '黑方' : '对方') + '暗谋 ' + plans[opp(me)].length;
+}
+function announcePlan(id) {
+  const name = planText[id][0];
+  logLine('暗谋揭晓 · <em>' + name + '</em>'); toast('暗谋 · ' + name);
+  sfx.gong(); ring(W/2,H/2,'#dbb4ff',230,.65,5);
+}
+async function resolveMove(p, r, c, reaction) {
+  const id = reaction?.id;
+  if (id === 'szdt' || id === 'jctq') {
+    const from = [p.r,p.c];
+    S.sel = null; S.selMoves = []; S.movesLeft--; S.moveIdx++;
+    if (id === 'szdt') {
+      const [rr,cc] = reaction.stop;
+      if (!B[rr][cc]) {
+        put(p,rr,cc);
+        await tween(p,{x:cx(cc),y:cy(rr)},.26,easeInOut);
+      }
+      p.frozen = Math.max(2,p.frozen); p.ice = 0;
+      floatText(p.x,p.y-40,'禁锢','#dfb3ff',28);
+      logLine('守株待兔截停了' + CH[p.side][p.type] + '，下回合无法移动');
+    } else { floatText(p.x,p.y-40,'扑空','#ffd77d',25); }
+    S.last = { from, to:[p.r,p.c] }; sfx.bonk(); await sleep(340); return;
+  }
+  await doMove(p,r,c);
+  if (S.winner || p.dead) return;
+  const land = terrainAt(r,c);
+  if (id === 'yydl' || land?.kind === 'mud') {
+    p.frozen = Math.max(p.frozen,2); p.ice = 0;
+    floatText(p.x,p.y-36,'禁锢','#e5b584',28); logLine('陷入禁锢，下回合不能动');
+  }
+  if (land?.kind === 'spring') {
+    S.terrain = S.terrain.filter(t => t !== land);
+    S.mana[p.side] = Math.min(S.maxMana[p.side],S.mana[p.side]+2);
+    sfx.magic(); await drawCards(p.side,1); logLine('泉眼消散，回 2 气并抽一张牌');
+  }
+}
+function resizeField(next) {
+  const old = COLS, shift = (next - old)/2, pieces = all();
+  if (![7,9,11].includes(next) || pieces.length > ROWS*next || shift === 0) return;
+  COLS = next;
+  B = Array.from({length:ROWS}, () => Array(COLS).fill(null));
+  const displaced = [];
+  for (const p of pieces) {
+    p.c += shift;
+    if (inB(p.r,p.c)) B[p.r][p.c] = p;
+    else displaced.push(p);
+  }
+  // Keep all interior pieces fixed. Resolve displaced pieces in board order, even for black.
+  for (const p of displaced) {
+    const [r,c] = nearestEmpty(p.r,p.c);
+    B[r][c] = p; p.r = r; p.c = c;
+  }
+  S.terrain = S.terrain.map(t => ({...t,c:t.c+shift})).filter(t => inB(t.r,t.c) && !B[t.r][t.c]);
+  Strategy.resize(plans,old,next);
+  S.last = null; S.sel = null; S.selMoves = [];
+  boardImg = buildBoard(); updatePlans();
+  for (const p of pieces) { p.x = cx(p.c); p.y = cy(p.r); }
+  sfx.rumble(); shake(9); logLine('棋盘变为 ' + COLS + ' 路' + (shift<0?'，边路棋子向内安置':''));
+}
+function fieldCard(id,name,glyph,color,delta) {
+  const desc = delta > 0 ? '左右各开一路，最宽 11 路。' : '左右各收一路，最窄 7 路。边路棋子移至最近空位，边路暗桩移至新边界。';
+  const can = () => delta > 0 ? COLS < 11 : COLS > 7 && all().length <= (COLS-2)*ROWS;
+  return {id,name,glyph,color,cost:2,cat:'地势',short:desc,desc,lore:'九宫始终居中，宽度保留至下次改变或本局结束。',
+    can,why:()=>'已经到达棋盘边界',ai:()=>can() && Math.random()<.36 ? [] : null,
+    async run(){ if (can()) { resizeField(COLS+delta); await sleep(440); } }};
+}
+function fieldCells(kind,r,c) {
+  const footprint = kind === 'spring' ? [[r,c]] : kind === 'rock' ? [[r,c-1],[r,c],[r,c+1]] :
+    [[r,c],...D4.map(([dr,dc]) => [r+dr,c+dc])];
+  return footprint.filter(([rr,cc]) => inB(rr,cc) && !B[rr][cc]);
+}
+function landCard(id,name,glyph,color,kind,desc) {
+  return { id,name,glyph,color,cat:'地势',cost:kind==='rock'?3:2,short:desc,desc,
+    lore:'地形保留四次换手。新地形覆盖旧地形，已站子的格子不受影响。',
+    steps:[{kind:'empty',hint:'选择空格布置' + name,land:kind}],
+    ai:s => {
+      const ps = kind === 'spring' ? mine(s) : foes(s);
+      const opts = ps.flatMap(p => movesOf(p).filter(([r,c]) => !B[r][c]));
+      if (!opts.length) return null;
+      const [r,c] = pick(opts); return [{r,c}];
+    },
+    async run(s,[t]) {
+      if (!t) return;
+      for (const [r,c] of fieldCells(kind,t.r,t.c)) {
+        S.terrain = S.terrain.filter(q=>q.r!==r || q.c!==c);
+        S.terrain.push({kind,r,c,life:4});
+        ring(cx(c),cy(r),color,39,.45,3);
+      }
+      updatePlans(); sfx.magic(); await sleep(460);
+    } };
+}
+function sizeCard(id,name,glyph,color,size) {
+  const desc = size===1 ? '己方一子变大，额外可向八方走一格。' : '己方一子变小，额外能像马一样跳，不受蹩腿限制。';
+  const options = s => mine(s).filter(p => p.type !== 'K' && p.size !== size);
+  return {id,name,glyph,color,cat:'变身',cost:2,short:desc,desc,lore:'不改变原走法。持续至己方第三次结束回合，不能选将帅。',
+    steps:[{kind:size===1?'grow':'tiny',hint:'选择己方一枚非将帅棋子'}],
+    can:s=>options(s).length>0, ai:s=>{
+      const p=best(options(s),q=>q.type==='P'?5:1);
+      return p?[{r:p.r,c:p.c}]:null;
+    },
+    async run(s,[t]) {
+      const p=B[t.r][t.c]; if(!p || p.type==='K'||p.side!==s) return;
+      const was=scaleOf(p); p.size=size; p.sizeT=3; p.scale=was/scaleOf(p);
+      sfx.magic(); ring(p.x,p.y,color,58,.48,4);
+      await tween(p,{scale:1},.4,easeBack);
+    }};
+}
+
 function fireGroup(side, start) {       // 火烧连营：八方相连的敌子一路烧过去
   const seen = new Set([start]), out = [[start, 0]], q = [[start, 0]];
   while (q.length) {
@@ -1263,7 +1629,7 @@ async function monkeyHop(k) {           // 沐猴而冠：回合一开始，猴�
   const cells = [];
   for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) {
     const r = k.r + dr, c = k.c + dc;
-    if ((dr || dc) && inB(r, c) && !B[r][c] && !S.traps.some(t => t.r === r && t.c === c)) cells.push([r, c]);
+    if ((dr || dc) && inB(r, c) && !B[r][c] && !rock(r,c)) cells.push([r, c]);
   }
   if (!cells.length) return;
   const [r, c] = lpick(cells);
@@ -1287,6 +1653,14 @@ const bestFoe = s => { const t = best(targets(s), p => VAL[p.type] + rand(0, 5))
 
 // 每张牌：cost 费用，glyph 牌面大字，run 是效果；run 里凡是影响规则的随机一律用 lshuffle / lpick
 const SKILLS = [
+  ...Strategy.ids.map(planCard),
+  fieldCard('kjtt','开疆拓土','拓','#6edccc',2),
+  fieldCard('sdcc','缩地成寸','寸','#e2b16d',-2),
+  landCard('csjl','崇山峻岭','岭','#a2d3e4','rock','空位横排升起三座山，阻挡直线行棋、马腿与象眼。'),
+  landCard('nzsx','泥足深陷','泥','#d9995c','mud','十字五格化为泥潭，落入的棋子下回合不能走。'),
+  landCard('kmfc','枯木逢春','泉','#4bffe4','spring','设一眼清泉，先走到此处的一方回 2 气并抽 1 张。'),
+  sizeCard('tdld','顶天立地','巨','#ffd465',1),
+  sizeCard('xqll','小巧玲珑','微','#75ffe1',-1),
   /* ---------- 攻 ---------- */
   { id: 'wjqf', name: '万箭齐发', cost: 5, cat: '攻', glyph: '箭', color: '#ff8a4a', short: '箭雨射杀 4 枚敌子',
     desc: '漫天箭雨落在敌阵，随机射杀 4 枚敌方棋子。', lore: '千弓齐张，箭如飞蝗。古代战场上最不讲道理的开场。',
@@ -1432,8 +1806,8 @@ const SKILLS = [
       for (let i = 0; i < 6; i++) { shake(10 + i * 2); await sleep(190); }
       await tw;
       const ps = all(); for (let r = 0; r < ROWS; r++) B[r].fill(null);
-      for (const p of ps) { p.side = opp(p.side); p.r = 9 - p.r; p.c = 8 - p.c; B[p.r][p.c] = p; p.x = cx(p.c); p.y = cy(p.r); }
-      S.traps = []; S.last = null; view.rot = 0;
+      for (const p of ps) { p.side = opp(p.side); p.r = 9 - p.r; p.c = COLS-1-p.c; B[p.r][p.c] = p; p.x = cx(p.c); p.y = cy(p.r); }
+      for(const t of S.terrain) { t.r=9-t.r; t.c=COLS-1-t.c; } S.last = null; view.rot = 0;
       hitstop(.06); flash('#fff', .8, 380); shake(32); kick(.1); sfx.boom(1.2); sfx.gong();
       for (const p of ps) ring(p.x, p.y, p.side === 'r' ? '#ff7a66' : '#a9cbea', 60, .5, 3);
       await sleep(700);
@@ -1449,7 +1823,7 @@ const SKILLS = [
       const rows = dir < 0 ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] : [9, 8, 7, 6, 5, 4, 3, 2, 1, 0];
       for (let c = 0; c < COLS; c++) for (const r of rows) {
         const p = B[r][c]; if (!p || p.side !== o || !vuln(p)) continue;
-        let rr = r; while (inB(rr + dir, c) && !B[rr + dir][c]) rr += dir;
+        let rr = r; while (inB(rr + dir, c) && !rock(rr+dir,c) && !B[rr + dir][c]) rr += dir;
         if (rr !== r) put(p, rr, c);
         p.frozen = Math.max(p.frozen, 1); moved.push(p);
       }
@@ -1466,7 +1840,7 @@ const SKILLS = [
     async run(s) {
       const k = king(opp(s)); if (!k || k.shield) return;
       const row = k.side === 'b' ? 4 : 5;
-      const cand = [0, 1, 2, 3, 4, 5, 6, 7, 8].filter(c => !B[row][c]).sort((a, b) => Math.abs(a - k.c) - Math.abs(b - k.c));
+      const cand = Array.from({length:COLS},(_,i)=>i).filter(c => !B[row][c] && !rock(row,c)).sort((a, b) => Math.abs(a - k.c) - Math.abs(b - k.c));
       if (!cand.length || k.r === row) { floatText(k.x, k.y - 40, '拖不动', '#ffb040'); await sleep(500); return; }
       setTint('#4a2a00', .3); sfx.roar(); claws(k.x, k.y); shake(14);
       await sleep(480);
@@ -1550,7 +1924,7 @@ const SKILLS = [
       for (const p of pawns) {
         if ((tr - p.r) * d <= 0) continue;                     // 已经在城下或更深
         let rr = tr;
-        while (rr !== p.r) { const t = B[rr][p.c]; if (!t || (t.side !== s && vuln(t))) break; rr -= d; }
+        while (rr !== p.r) { const t = B[rr][p.c]; if (!rock(rr,p.c) && (!t || (t.side !== s && vuln(t)))) break; rr -= d; }
         if (rr === p.r) continue;
         const victim = B[rr][p.c];
         if (victim) { removePiece(victim); ghost(victim, { life: .42 }); k++; }
@@ -1576,7 +1950,7 @@ const SKILLS = [
       await sleep(900);
       let n = 0;
       for (const [dr, dc] of D4) {
-        const r = k.r + dr, c = k.c + dc; if (!inB(r, c)) continue;
+        const r = k.r + dr, c = k.c + dc; if (!inB(r, c) || rock(r,c)) continue;
         const t = B[r][c];
         if (!t) {
           const p = mk(s, 'P', r, c); p.tired = true; p.y -= 420; p.alpha = 0; B[r][c] = p; n++;
@@ -1609,7 +1983,7 @@ const SKILLS = [
       await sleep(300);
       let i = 0;
       for (const h of homeSlots(s)) {
-        let r = h.r, c = h.c; const t = B[r][c];
+        let r = h.r, c = h.c; S.terrain=S.terrain.filter(l=>l.r!==r || l.c!==c); const t = B[r][c];
         if (t) {
           if (vuln(t)) kill(t, 'fly');
           else if (h.type === 'K') { const e = nearestEmpty(r, c); if (!e) continue; r = e[0]; c = e[1]; }
@@ -1648,7 +2022,7 @@ const SKILLS = [
     steps: [{ kind: 'own', hint: '选己方一枚棋子' }, { kind: 'empty', hint: '再点一个空位落脚' }],
     ai: s => {
       const p = best(mine(s).filter(q => q.type !== 'K' && !q.frozen), q => VAL[q.type] + rand(0, 30)); if (!p) return null;
-      const em = []; for (let r = s === 'r' ? 0 : 5; r <= (s === 'r' ? 4 : 9); r++) for (let c = 0; c < COLS; c++) if (!B[r][c]) em.push({ r, c });
+      const em = []; for (let r = s === 'r' ? 0 : 5; r <= (s === 'r' ? 4 : 9); r++) for (let c = 0; c < COLS; c++) if (!B[r][c] && !rock(r,c)) em.push({ r, c });
       return em.length ? [{ r: p.r, c: p.c }, pick(em)] : null;
     },
     async run(s, [a, b]) {
@@ -1684,18 +2058,7 @@ const SKILLS = [
       await sleep(600);
       logLine(`${CH[s][p.type]}无敌 3 回合`);
     } },
-  { id: 'szdt', name: '守株待兔', cost: 1, cat: '谋', glyph: '兔', color: '#a7e86b', short: '埋树桩，敌子踩上即撞死',
-    desc: '在一个空位埋下树桩。敌方棋子走到这格就一头撞死，将帅除外。树桩大家都看得见，就看对面记不记得。', lore: '宋国人捡到一只撞死在树桩上的兔子，从此天天守着树桩等。',
-    steps: [{ kind: 'empty', hint: '选一个空位埋树桩' }],
-    ai: s => { const em = []; for (const r of (s === 'r' ? [5, 6, 7] : [2, 3, 4])) for (let c = 0; c < COLS; c++) if (!B[r][c] && !S.traps.some(t => t.r === r && t.c === c)) em.push({ r, c }); return em.length ? [pick(em)] : null; },
-    async run(s, [t]) {
-      if (B[t.r][t.c]) return;
-      const tr = { r: t.r, c: t.c, side: s, s: 0 }; S.traps.push(tr); sfx.pop(); tween(tr, { s: 1 }, .3, easeBack);
-      burst(cx(t.c), cy(t.r), { n: 16, colors: ['#58d26a', '#a7e86b', '#8a6a44'], spd: [60, 240], life: [.4, .8], shape: 'leaf', size: [4, 8], add: false, g: 300, end: 1 });
-      floatText(cx(t.c), cy(t.r) - 34, '坐等兔子', '#a7e86b', 24);
-      await sleep(550);
-      logLine('埋下一个树桩');
-    } },
+
   /* ---------- 第二批：整活、变身、回气、过牌 ---------- */
   { id: 'qmlw', name: '群魔乱舞', cost: 10, cat: '乱', glyph: '魔', color: '#c04aff', short: '随机连放 6～10 张牌，七成帮你三成帮对面',
     desc: '请神容易送神难：随机连续发动 6 到 10 张成语牌，放哪张、打谁，全看天意。每一张有七成机会算你放的，三成机会算对手放的——妖魔不认主。占便宜的时候别放，要翻盘的时候再赌。', lore: '一群妖魔鬼怪乱跳乱舞。出自赵朴初的词，形容坏人猖狂。',
@@ -1711,7 +2074,7 @@ const SKILLS = [
       let done = 0;
       for (let i = 0; i < n && !S.winner; i++) {
         const who = lrand() < .7 ? s : opp(s);                 // 妖魔不认主：三成机会替对手放
-        const pool = SKILLS.filter(k => !k.tok && k.id !== 'qmlw' && k.id !== 'dsxp' && (!k.can || k.can(who)));
+        const pool = SKILLS.filter(k => !k.tok && !k.secret && k.id !== 'qmlw' && k.id !== 'dsxp' && (!k.can || k.can(who)));
         const sk = lpick(pool), picks = randPicks(sk, who);
         if (!picks) continue;
         await miniTitle(sk, `群魔乱舞　第 ${i + 1} / ${n} 张　算${pname(who)}的`);
@@ -1925,23 +2288,13 @@ const SKILLS = [
       logLine(`　照抄了 <em>${sk.name}</em>`);
       await sk.run(s, picks);
     } },
-  { id: 'dntq', name: '对牛弹琴', cost: 2, n: 1, cat: '谋', glyph: '琴', color: '#9ad0a0', short: '对手打出的下一张牌失效',
-    desc: '先给对面弹上一曲：对手接下来打出的第一张牌直接失效，气照扣，牌白扔。对面看得见这个标记，就看他舍不舍得拿小牌来垫。', lore: '公明仪对着牛弹琴，牛只管低头吃草。',
-    can: s => !S.cow[opp(s)], why: () => '已经对它弹过琴了', ai: s => S.hand[opp(s)].length >= 2 ? [] : null,
-    async run(s) {
-      const o = opp(s), [ex, ey] = kingXY(o), [x, y] = kingXY(s);
-      S.cow[o] = 1; setTint('#0a2a14', .35); sfx.guqin();
-      for (let i = 0; i < 16; i++) P({ x, y, vx: (ex - x) / 1.1 + rand(-40, 40), vy: (ey - y) / 1.1 + rand(-40, 40), life: 1.1, size: rand(18, 28), end: 1, color: pick(['#9ad0a0', '#d8ffd8', '#fff']), shape: 't', text: pick(['♪', '♫']), add: false, delay: i * .05, fade: 'late' });
-      await sleep(1100);
-      floatText(ex, ey - 44, '哞？', '#d8ffd8', 36); sfx.moo(); refreshUI();
-      await sleep(800);
-      logLine('对手打出的下一张牌会失效');
-    } },
+
 ];
 const SK = Object.fromEntries(SKILLS.map(s => [s.id, s]));
+SK.mask={ id:'mask', name:'暗谋', cost:2, glyph:'谋', cat:'暗谋',color:'#d6a4ff', short:'暗中布置，伺机而动', desc:'暗谋尚未揭晓。', lore:'', secret:true };
 const RAR = ['废牌', '凡品', '上品', '珍品', '绝品'];
 const rarOf = sk => sk.tok ? 0 : sk.cost >= 7 ? 4 : sk.cost >= 5 ? 3 : sk.cost >= 3 ? 2 : 1;
-// 牌库 53 张：默认 3 费以内的各两张，其余各一张；牌上写了 n 的按 n 算；衍生的废牌（tok）不进牌库
+// 牌库 76 张：默认 3 费以内的各两张，其余各一张；牌上写了 n 的按 n 算；衍生的废牌（tok）不进牌库
 function deckList() { const d = []; for (const sk of SKILLS) { if (sk.tok) continue; const n = sk.n || (sk.cost <= 3 ? 2 : 1); for (let i = 0; i < n; i++) d.push(sk.id); } return d; }
 
 /* ================= 卡牌建模：牌面插画现场画，牌身是正反两面的立体牌 ================= */
@@ -2195,7 +2548,10 @@ const trackPtr = e => { ptr.x = e.clientX; ptr.y = e.clientY; ptr.type = e.point
 window.addEventListener('pointermove', trackPtr, true);
 window.addEventListener('pointerdown', trackPtr, true);
 let aimKey = '', aimLock = '';
-function cellPage(r, c) { const b = cv.getBoundingClientRect(); return [b.left + cx(c) / W * b.width, b.top + cy(r) / H * b.height]; }
+function cellPage(r,c) {
+  const b=cv.getBoundingClientRect(), [x,y]=project(cx(c),cy(r),B[r]?.[c]?16:0);
+  return [b.left+x/W*b.width,b.top+y/H*b.height];
+}
 function drawAim() {
   const T = S && S.targeting;
   let on = !!T && !S.busy && (!!T.drag || ptr.type === 'mouse'), sx = 0, sy = 0;
@@ -2242,6 +2598,40 @@ async function revealCard(side, card, o) {
   await sleep(240);
 }
 
+// Distinct motifs for terrain, transformation and concealed plans.
+for (const id of [...Strategy.ids,'mask']) MOTIF[id]=(c,w,h)=>{
+  const ink=SK[id].color;
+  ringsM(c,w,h,ink+'70',6);
+  for(let i=0;i<8;i++){
+    const a=i*Math.PI/4;
+    c.save();c.translate(w/2,h/2);c.rotate(a);c.fillStyle=ink;
+    for(let j=0;j<3;j++){const r=82+j*10;if(i&(1<<j)){c.fillRect(-25,r,21,5);c.fillRect(4,r,21,5);}else c.fillRect(-25,r,50,5);}
+    c.restore();
+  }
+  blob(c,w/2,h/2,90,'#bb79ff77');
+};
+for (const id of ['kjtt','sdcc','tdld','xqll']) MOTIF[id]=(c,w,h)=>{
+  const color=SK[id].color, inward=id==='sdcc'||id==='xqll';
+  if(id==='kjtt'||id==='sdcc'){
+    c.save();c.translate(w/2,h/2);c.rotate(-.26);c.strokeStyle=color+'80';c.lineWidth=2;
+    for(let k=-6;k<=6;k++)c.strokeRect(k*34,-200,34,400);for(let k=-6;k<=6;k++)c.strokeRect(-200,k*34,400,34);c.restore();
+  } else ringsM(c,w,h,color+'88',6);
+  for(const sign of [-1,1]){
+    c.save();c.translate(w/2+sign*113,h/2);c.scale(sign*(inward?-1:1),1);
+    for(let j=-1;j<=1;j++)strokeM(c,[[j*17-12,-30],[j*17+9,0],[j*17-12,30]],color,5);c.restore();
+  }
+};
+MOTIF.csjl=(c,w,h)=>{
+  for(let i=0;i<5;i++){
+    const x=i*83,y=20+Math.abs(2-i)*29;
+    c.fillStyle='#709aaf';c.beginPath();c.moveTo(x-85,h);c.lineTo(x,y);c.lineTo(x+100,h);c.fill();
+    c.fillStyle='#1d363e';c.beginPath();c.moveTo(x-8,h);c.lineTo(x,y);c.lineTo(x+100,h);c.fill();
+    c.fillStyle='#e2fffd';c.beginPath();c.moveTo(x-14,y+30);c.lineTo(x,y);c.lineTo(x+15,y+32);c.lineTo(x-1,y+22);c.fill();
+  }
+};
+MOTIF.nzsx=(c,w,h)=>{wavesM(c,w,h,['#704525','#563120','#98643c']);swirlM(c,w,h,['#cf976e99','#e7bc7999','#2b171199']);};
+MOTIF.kmfc=(c,w,h)=>{wavesM(c,w,h,['#158577','#115457','#246e7c']);ringsM(c,w,h,'#adfff9ae');blob(c,w/2,h*.68,130,'#9affd0cc');};
+
 /* ================= 回合流程 ================= */
 function validTarget(kind, side, r, c) {
   const p = B[r][c];
@@ -2249,7 +2639,8 @@ function validTarget(kind, side, r, c) {
     case 'foe': return !!p && p.side !== side && vuln(p);
     case 'own': return !!p && p.side === side;
     case 'ownNK': return !!p && p.side === side && p.type !== 'K' && p.type !== 'L';
-    case 'empty': return !p && !S.traps.some(t => t.r === r && t.c === c);
+    case 'grow': case 'tiny': return p && p.side===side && p.type!=='K' && p.size!==(kind==='grow'?1:-1);
+    case 'empty': return !p && !rock(r,c);
     default: return true;
   }
 }
@@ -2265,15 +2656,22 @@ function whyNot(sk, side) {
 // 开局局面：纯数据，联机时由一方生成后发给服务器，两边照着同一份开打
 function initialSnapshot(seed, players) {
   seedLogic(seed);
-  const grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
-  for (const s of ['r', 'b']) for (const h of homeSlots(s)) grid[h.r][h.c] = [s, h.type, h.r, h.c, 0, 0, 0, '', 0, 0];
+  const grid = Array.from({ length: ROWS }, () => Array(9).fill(null));
+  for (const s of ['r', 'b']) for (const h of homeSlots(s,9)) grid[h.r][h.c] = [s, h.type, h.r, h.c, 0, 0, 0, '', 0, 0];
   const st = {
     gid: seed.toString(36) + Date.now().toString(36), n: 0, turn: 'r',
     mana: { r: 0, b: 0 }, maxMana: { r: 1, b: 1 }, hand: { r: [], b: [] }, deck: { r: lshuffle(deckList()), b: lshuffle(deckList()) }, drawn: { r: 0, b: 0 },
     sub: { r: false, b: false }, silence: { r: 0, b: 0 }, movesLeft: 1, moveIdx: 0, boosted: false, winner: null, players,
-    owe: { r: 0, b: 0 }, cow: { r: 0, b: 0 }, lastCard: { r: null, b: null },
-    traps: [], pieces: grid.flat().filter(Boolean),
+    owe: { r: 0, b: 0 }, lastCard: { r: null, b: null },
+    cols:9, terrain:[], pieces: grid.flat().filter(Boolean),
   };
+  // Guarantee one affordable battlefield card and one hidden plan without changing deck totals.
+  for(const side of ['r','b']) {
+    const deck=st.deck[side];
+    const first = ids => deck.push(deck.splice(deck.findIndex(id=>ids.includes(id)),1)[0]);
+    first(Strategy.ids);
+    first(['kjtt','sdcc','nzsx','kmfc','tdld','xqll']);
+  }
   const draw = s => st.hand[s].push({ uid: s + (++st.drawn[s]), id: st.deck[s].pop() });
   for (let i = 0; i < 3; i++) draw('r');
   for (let i = 0; i < 4; i++) draw('b');             // 后手多一张
@@ -2284,9 +2682,9 @@ function snap() {
   return {
     gid: S.gid, n: S.n, turn: S.turn, mana: S.mana, maxMana: S.maxMana, hand: S.hand, deck: S.deck, drawn: S.drawn,
     sub: S.sub, silence: S.silence, movesLeft: S.movesLeft, moveIdx: S.moveIdx, boosted: S.boosted, winner: S.winner, players: S.players,
-    owe: S.owe, cow: S.cow, lastCard: S.lastCard,
-    traps: S.traps.map(t => ({ r: t.r, c: t.c, side: t.side })),
-    pieces: all().map(p => [p.side, p.type, p.r, p.c, p.frozen, p.shield, p.tired ? 1 : 0, p.form, p.formT, p.ice ? 1 : 0]),
+    owe: S.owe, lastCard: S.lastCard,
+    cols:COLS, terrain:S.terrain.map(t=>({...t})),
+    pieces: all().map(p => [p.side, p.type, p.r, p.c, p.frozen, p.shield, p.tired ? 1 : 0, p.form, p.formT, p.ice ? 1 : 0, p.size||0, p.sizeT||0]),
   };
 }
 function resetFx() {
@@ -2304,18 +2702,20 @@ function loadState(st, o = {}) {
   const d = JSON.parse(JSON.stringify(st));
   me = cfg.mode === 'net' && d.players.b && d.players.b.seat === net.seat ? 'b' : 'r';
   flip = me === 'b';
+  if (cfg.mode === 'ai') plans=Strategy.blank();
+  if (COLS!==d.cols) { COLS=d.cols; boardImg=buildBoard(); }
   B = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
   for (const q of d.pieces) {
     if (!inB(q[2], q[3]) || !CH.r[q[1]]) continue;
     const p = mk(q[0] === 'b' ? 'b' : 'r', q[1], q[2], q[3]); p.frozen = q[4] | 0; p.shield = q[5] | 0; p.tired = !!q[6];
     if (p.type === 'K' && (q[7] === 'e' || q[7] === 'm')) { p.form = q[7]; p.formT = q[8] | 0; }
-    p.ice = q[9] ? 1 : 0; B[p.r][p.c] = p;
+    p.size=q[10]||0; p.sizeT=q[11]||0; p.ice = q[9] ? 1 : 0; B[p.r][p.c] = p;
   }
   S = {
     gid: d.gid, n: d.n | 0, turn: d.turn === 'b' ? 'b' : 'r', mana: d.mana, maxMana: d.maxMana, hand: d.hand, deck: d.deck, drawn: d.drawn,
     sub: d.sub, silence: d.silence, movesLeft: d.movesLeft | 0, moveIdx: d.moveIdx | 0, boosted: !!d.boosted, winner: d.winner || null, players: d.players || {},
-    owe: d.owe || { r: 0, b: 0 }, cow: d.cow || { r: 0, b: 0 }, lastCard: d.lastCard || { r: null, b: null },
-    traps: (d.traps || []).map(t => ({ r: t.r, c: t.c, side: t.side, s: 1 })),
+    owe: d.owe || { r: 0, b: 0 }, lastCard: d.lastCard || { r: null, b: null },
+    terrain:d.terrain || [],
     busy: false, sel: null, selMoves: [], targeting: null, hover: null, last: null,
   };
   showIntroDesc(); refreshUI(o.deal !== false);
@@ -2329,7 +2729,9 @@ function drawLogic(side) {
 }
 async function endTurnFlow() {
   const side = S.turn, o = opp(side);
+  S.terrain=S.terrain.filter(t=>--t.life>0);
   for (const p of mine(side)) {
+    if(p.sizeT && --p.sizeT===0) p.size=0;
     if (p.frozen > 0 && --p.frozen === 0) p.ice = 0;
     p.tired = false;
     if (p.formT > 0 && --p.formT === 0) { reform(p, '', 0, '#ffe3a8'); floatText(p.x, p.y - 40, '变回来了', '#ffe3a8', 24); }   // 沐猴而冠到期
@@ -2359,18 +2761,29 @@ async function intro(sk, side) {
   await sleep(520);
   splashEl.classList.add('out'); await sleep(240); splashEl.className = '';
 }
-async function castCard(side, id, picks) {
+async function castCard(side, id, picks, trigger) {
   const hnd = S.hand[side], i = hnd.findIndex(c => c.uid === id); if (i < 0) return;
   const card = hnd[i], sk = SK[card.id], o = side === me ? hand.els.get(id) : null;
   if (o) hand.els.delete(id);
   hnd.splice(i, 1); S.mana[side] = Math.max(0, S.mana[side] - sk.cost);
   S.targeting = null; S.sel = null; S.selMoves = []; hand.sel = hand.hover = null;
-  refreshUI(); showDesc(sk);
-  logLine(`<span class="${side}">${esc(pname(side))}</span> 打出 <em>${sk.name}</em>`);
+  refreshUI();
+  if(sk.secret) {
+    o?.el.remove();
+    const own=side===me;
+    logLine(own?'布下暗谋 · <em>'+sk.name+'</em>':'对方布下了一道暗谋');
+    if(own) showDesc(sk);
+    sfx.guqin(); toast(own?'暗谋 · '+sk.name:'对方布下暗谋');
+    await sleep(450);
+    if(trigger?.id==='dntq') {announcePlan(trigger.id);logLine('本次布谋失效');}
+    return;
+  }
+  showDesc(sk);
+  logLine(esc(pname(side))+' 打出 <em>'+sk.name+'</em>');
   await revealCard(side, card, o);
   await intro(sk, side);
   measure();
-  if (S.cow[side]) { S.cow[side] = 0; await fizzle(sk, side); }       // 中了对牛弹琴：这张白打
+  if (trigger?.id==='dntq') { announcePlan(trigger.id); await fizzle(sk,side); }       // 中了对牛弹琴：这张白打
   else await sk.run(side, picks);
   if (!sk.tok && sk.id !== 'dsxp') S.lastCard[side] = sk.id;           // 给东施效颦记着
   setTint(null);
@@ -2421,7 +2834,11 @@ async function doMove(p, r, c) {
     }
   }
   p.z = 1;
-  await tween(p, { x: cx(c), y: cy(r) }, Math.min(.34, .13 + Math.hypot(r - from[0], c - from[1]) * .035), easeInOut);
+  const duration=Math.min(.42,.19+Math.hypot(r-from[0],c-from[1])*.038);
+  p.lift=0;
+  await Promise.all([tween(p,{x:cx(c),y:cy(r)},duration,easeInOut),
+    tween(p,{lift:['H','C','L'].includes(p.type)?40:15},duration,easeJump)]);
+  p.lift=0;
   p.z = 0;
   if (t && t.type === 'K') { put(p, r, c); S.last = { from, to: [r, c] }; await kingDeath(t, p.side); return; }
   if (t) {
@@ -2430,25 +2847,32 @@ async function doMove(p, r, c) {
     if (cfg.mode === 'ai' && p.side !== me && VAL[t.type] >= 40 && Math.random() < .5) showBubble(p.side, pick(['就这？', '承让承让', '妙啊']));
   } else sfx.move();
   put(p, r, c); S.last = { from, to: [r, c] }; S.movesLeft--; S.moveIdx++;
-  const ti = S.traps.findIndex(x => x.r === r && x.c === c && x.side !== p.side);
-  if (ti >= 0) {                                          // 守株待兔
-    S.traps.splice(ti, 1);
-    await sleep(140);
-    if (vuln(p)) {
-      floatText(p.x, p.y - 36, '撞树了', '#ffd76a', 28); sfx.bonk(); shake(14);
-      burst(p.x, p.y, { n: 12, colors: ['#ffd76a', '#fff'], spd: [80, 260], life: [.4, .8], size: [3, 6] });
-      kill(p, 'shatter'); logLine(`${CH[p.side][p.type]}一头撞死在树桩上`);
-    } else { floatText(p.x, p.y - 36, '树桩碎了', '#c79a5a', 24); sfx.crash(); }
-  }
+
   const ek = king(opp(p.side));
-  if (ek && attackedBy(p.side).has(ek.r * 9 + ek.c)) { floatText(ek.x, ek.y - 42, '将军', '#ff5a4a', 34); sfx.check(); }
+  if (ek && attackedBy(p.side).has(ek.r * COLS + ek.c)) { floatText(ek.x, ek.y - 42, '将军', '#ff5a4a', 34); sfx.check(); }
 }
 // 一步出招：move 走棋 / cast 出牌 / end 结束回合。自己的、电脑的、联机对面的都走这里。
 async function perform(a, expired = false) {
   if (expired) timeUp();
   S.busy = true; seedLogic(a.seed); refreshUI();
-  if (a.k === 'move') { const p = B[a.fr] && B[a.fr][a.fc]; if (p && p.side === S.turn && S.movesLeft > 0) await doMove(p, a.r, a.c); }
-  else if (a.k === 'cast') { if (a.side === S.turn) await castCard(a.side, a.uid, a.picks || []); }
+  const side=S.turn;
+  const card=a.k==='cast' && S.hand[side].find(q=>q.uid===a.uid);
+  const sk=card && SK[card.id];
+  const trigger=cfg.mode==='net'?a.trigger:Strategy.reaction(snap(),plans,a,sk?.cost);
+  if(cfg.mode==='ai') {
+    const placed=sk?.secret?{id:sk.id,...(a.picks?.[0]||{})}:null;
+    Strategy.change(plans,side,trigger,placed);
+  }
+  if(trigger && trigger.id!=='dntq') {
+    announcePlan(trigger.id);
+    if(['ccjj','gagh'].includes(trigger.id)) await drawCards(opp(side),2);
+  }
+  if(a.k==='move') {
+    const p=B[a.fr]?.[a.fc];
+    if(p && p.side===side && S.movesLeft>0 && movesOf(p,S.moveIdx>=1).some(([r,c])=>r===a.r&&c===a.c))
+      await resolveMove(p,a.r,a.c,trigger);
+  }
+  else if(a.k==='cast') { if(a.side===side && card) await castCard(side,a.uid,a.picks||[],trigger); }
   else if (a.k === 'end') {
     await endTurnFlow();
     if (cfg.mode === 'ai') setDeadline(Date.now() + 40000);
@@ -2492,11 +2916,13 @@ function pickMove(side) {
   for (const p of mine(side)) for (const [r, c] of movesOf(p, noK)) {
     const t = B[r][c], fr = p.r, fc = p.c;
     let s = rand(0, 6) + (side === 'b' ? r - fr : fr - r) * 1.5;
+    const land=terrainAt(r,c);
+    if(land) s+=land.kind==='spring'?26:land.kind==='mud'?-18:0;
     if (t) s += t.type === 'K' ? 1e7 : VAL[t.type] * 10;
     B[fr][fc] = null; B[r][c] = p; p.r = r; p.c = c;       // 试走一步，看会不会送子、会不会送将
     const att = attackedBy(opp(side)), k = king(side);
-    if (att.has(r * 9 + c)) s -= p.type === 'K' ? 1e6 : VAL[p.type] * 9;
-    if (k && k !== p && att.has(k.r * 9 + k.c)) s -= 5e4;
+    if (att.has(r * COLS + c)) s -= p.type === 'K' ? 1e6 : VAL[p.type] * 9;
+    if (k && k !== p && att.has(k.r * COLS + k.c)) s -= 5e4;
     B[r][c] = t; B[fr][fc] = p; p.r = fr; p.c = fc;
     if (s > bs) { bs = s; bst = { p, r, c }; }
   }
@@ -2506,11 +2932,8 @@ function runAct(a) { a.seed = newSeed(); return enqueue(async () => { await perf
 async function aiTurn() {
   const e = epoch, side = opp(me);
   await sleep(650);
-  if (Date.now() < deadline && !S.silence[side] && S.cow[side]) {      // 中了对牛弹琴：拿最便宜的小牌去垫，没有就这回合不出牌
-    const c = best(S.hand[side].filter(q => SK[q.id].cost <= Math.min(3, S.mana[side])), q => -SK[q.id].cost);
-    if (c) { await runAct({ k: 'cast', side, uid: c.uid, picks: [] }); if (e !== epoch || S.winner) return; await sleep(350); }
-  }
-  if (!S.silence[side] && !S.cow[side]) for (let n = 0; n < 3 && Date.now() < deadline; n++) {
+
+  if (!S.silence[side]) for (let n = 0; n < 3 && Date.now() < deadline; n++) {
     let chosen = null;
     for (const c of shuffle(S.hand[side].slice())) {
       const sk = SK[c.id]; if (S.mana[side] < sk.cost || (sk.can && !sk.can(side))) continue;
@@ -2651,6 +3074,7 @@ function netRecv(m) {
         const fresh = m.t !== 'sync';
         if (!fresh && (!net.started || S.gid !== m.gid || S.n > m.n)) return;
         net.started = true; net.waiting = false;
+        plans=m.plans || Strategy.blank();
         setDeadline(deadline);
         if (fresh || net.watch || JSON.stringify(m.state) !== JSON.stringify(snap())) {
           loadState(m.state, { deal: m.t === 'start' && !net.watch });
@@ -2660,6 +3084,7 @@ function netRecv(m) {
           logLine(net.watch ? '已入观战席，红方在下。' : m.t === 'start' ? '对局开始，红方先走。' : '已恢复棋局。');
           toast(net.watch ? '观战中' : '你执' + (me === 'r' ? '红' : '黑'));
         } else if (net.watch && m.info) {
+          if(planText[m.info.revealed]) announcePlan(m.info.revealed);
           const action = m.info.expired ? '烛尽，跳过回合' : { move:'走棋', cast:'打出技能牌', end:'结束回合' }[m.info.kind];
           logLine((m.info.side === 'r' ? '红方' : '黑方') + ' · ' + action);
         }
@@ -2867,7 +3292,7 @@ function badgesHTML(side) {
   if (S.sub[side]) h += '<span class="badge" style="color:#ff9ecb" title="将帅下次被吃时有替身挡刀">替身</span>';
   if (S.silence[side]) h += '<span class="badge" style="color:#c9a6ff" title="气被抽干，这回合出不了牌">封牌</span>';
   if (S.owe[side]) h += '<span class="badge" style="color:#3ac0c0" title="竭泽而渔的代价：下个回合没有气">欠气</span>';
-  if (S.cow[side]) h += '<span class="badge" style="color:#9ad0a0" title="中了对牛弹琴：打出的下一张牌会失效">对牛</span>';
+
   if (S.turn === side && S.movesLeft > 1) h += `<span class="badge" style="color:#ff9a7a">连走 ${S.movesLeft}</span>`;
   return h;
 }
@@ -2890,7 +3315,7 @@ function showIntroDesc() {
     descEl.innerHTML = '<b>观战席</b><div>红方在下，黑方在上。蜡烛燃尽自动换手。这里只显示双方手牌数量。</div>';
     return;
   }
-  descEl.innerHTML = '<b>怎么玩</b><div>点自己的棋子再点落点走棋，每回合走一步；吃掉对方将帅就赢。每回合气珠加一颗并回满、抽一张牌。手牌在底下，出牌靠拖：不用选目标的牌，拖出手牌松手就放；要选目标的牌，拖出去会变成瞄准箭头，指到目标上松手。拖回手牌就是取消。出牌不占走棋步数，忙完点"结束回合"。</div><div class="lore">将帅有天命护体，技能杀不死，只能走棋去吃。手牌最多 8 张，再抽就烧掉。一共 38 种牌，牌库 53 张。</div>';
+  descEl.innerHTML = '<b>怎么玩</b><div>点自己的棋子再点落点走棋，每回合走一步；吃掉对方将帅就赢。每回合气珠加一颗并回满、抽一张牌。手牌在底下，出牌靠拖：不用选目标的牌，拖出手牌松手就放；要选目标的牌，拖出去会变成瞄准箭头，指到目标上松手。拖回手牌就是取消。出牌不占走棋步数，忙完点"结束回合"。</div><div class="lore">将帅有天命护体，技能杀不死，只能走棋去吃。手牌最多 8 张，再抽就烧掉。一共 49 种牌，牌库 76 张。</div>';
 }
 function showDesc(sk) {
   descEl.innerHTML = `<b>${sk.name}</b><span class="pill" style="--c:${sk.color}">${sk.cat} · ${sk.cost} 气 · ${RAR[rarOf(sk)]}</span><div>${sk.desc}</div><div class="lore">${sk.lore}</div>`;
@@ -2913,7 +3338,7 @@ function toast(msg) {
 }
 function refreshUI(deal = true) {
   if (!S) return;
-  renderPlates(); syncHand(deal); setHint(); renderNetTag();
+  updatePlans(); renderPlates(); syncHand(deal); setHint(); renderNetTag();
 }
 
 function cancelTarget() { if (S && S.targeting) { S.targeting = null; refreshUI(); } }
@@ -2933,18 +3358,17 @@ function onCell(r, c) {
   if (p && p.side === me) {
     if (S.movesLeft <= 0) { toast('这回合的步数走完了，可以出牌或结束回合'); return; }
     S.sel = p; S.selMoves = movesOf(p, S.moveIdx >= 1); sfx.select();
+    if (p.size) toast((p.size===1?'巨化 · 八方一步':'轻身 · 跳马')+'，剩余 '+p.sizeT+' 回合');
     if (p.frozen) toast(p.ice ? '它冻住了，动不了' : '它被关着，动不了'); else if (p.tired) toast('它刚到位，这回合歇一手');
   } else { S.sel = null; S.selMoves = []; }
 }
 function cellAt(ev) {
   const b = cv.getBoundingClientRect();
-  let c = Math.round(((ev.clientX - b.left) / b.width * W - MX) / CELL), r = Math.round(((ev.clientY - b.top) / b.height * H - MY) / CELL);
-  if (flip) { c = 8 - c; r = 9 - r; }
-  return inB(r, c) ? { r, c } : null;
+  return pickCell((ev.clientX-b.left)*W/b.width,(ev.clientY-b.top)*H/b.height);
 }
 cv.addEventListener('pointermove', e => { if (S) S.hover = cellAt(e); });
 cv.addEventListener('pointerleave', () => { if (S) S.hover = null; });
-cv.addEventListener('click', e => { const p = cellAt(e); if (p) onCell(p.r, p.c); });
+cv.addEventListener('click', e => { if(turned) return; const p = cellAt(e); if (p) onCell(p.r, p.c); });
 cv.addEventListener('contextmenu', e => { e.preventDefault(); cancelTarget(); });
 window.addEventListener('keydown', e => { if (e.key === 'Escape') cancelTarget(); });
 hintX.addEventListener('click', cancelTarget);
@@ -2970,10 +3394,10 @@ function layout() {
   const ch = ui.cw * CARD_R;
   document.documentElement.style.setProperty('--cw', ui.cw + 'px');
   const reserve = net.watch ? 12 : ui.wide ? 122 : Math.round(ch * .78);
-  const availH = Math.max(250, vh - topEl.offsetHeight - 14 - 96 - reserve), availW = ui.wide ? mainEl.clientWidth - 300 : mainEl.clientWidth;
+  const availH = Math.max(250, vh - topEl.offsetHeight - 14 - 96 - $('#bar').offsetHeight - reserve), availW = ui.wide ? mainEl.clientWidth - 300 : mainEl.clientWidth;
   const w = Math.max(240, Math.min(availW, availH * W / H, 640));
   boardCol.style.width = w + 'px';
-  sideEl.style.maxHeight = ui.wide ? Math.round(w * H / W + 96) + 'px' : '';
+  sideEl.style.maxHeight = ui.wide ? Math.round(w * H / W + 96 + $('#bar').offsetHeight) + 'px' : '';
   const pb = plateMe.getBoundingClientRect();
   ui.peek = Math.max(reserve - 8, Math.min(ch + 8, vh - pb.bottom - 6));
   measure(); layoutHand();
@@ -3020,15 +3444,33 @@ if (document.fonts && document.fonts.load) {
     DF = { w: '400', fam: '"Ma Shan Zheng",' + KAI };
     for (const k in sprites) delete sprites[k];
     for (const k in arts) delete arts[k];
-    boardImg = buildBoard();
+    boardImg = buildBoard(); fontVersion++; stage?.clearFaces();
     cardsEl.querySelectorAll('.cardEl').forEach(paintArt);
     layout();
   }).catch(() => {});
 }
 
 start();
+function openBook() {
+  const book=$('#book'); book.replaceChildren();
+  const list=SKILLS.filter(k=>k.secret || ['地势','变身'].includes(k.cat));
+  for(const sk of list) {
+    const item=document.createElement('article'), text=document.createElement('div'), title=document.createElement('b');
+    const active=!net.watch && plans[me].find(p=>p.id===sk.id);
+    if(active) item.className='active';
+    title.style.color=sk.color;
+    title.textContent=sk.name+' · '+sk.cost+'气'+(active?' · 已布置':sk.secret?' · 暗谋': ' · '+sk.cat);
+    const duration=sk.cat==='变身'?' 持续己方三回合。':sk.steps?.[0]?.land?' 保留四次换手。':'';
+    text.append(title,sk.desc+duration); item.append(art(sk.id),text); book.append(item);
+  }
+  $('#guideDialog').showModal();
+}
+$('#guide').onclick=$('#minePlans').onclick=openBook;
+$('#closeBook').onclick=()=>$('#guideDialog').close();
+
+
 // 调试口
-window.__qi = { get S() { return S; }, get B() { return B; }, get me() { return me; }, SKILLS, SK, net, cfg, snap, submit };
+window.__qi = { get S() { return S; }, get B() { return B; }, get me() { return me; }, SKILLS, SK, net, cfg, snap, submit, cellPage, movesOf };
 })();
 </script>
 </body>

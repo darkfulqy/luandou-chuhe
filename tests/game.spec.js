@@ -9,11 +9,9 @@ test.beforeEach(async ({ context }) => {
 
 async function advancePawn(page) {
   const before = await page.evaluate(() => window.__qi.S.n);
-  const board = page.locator('#cv');
-  const { width, height } = await board.boundingBox();
-  // Central red pawn, from row 6 to row 5 on the 608 × 672 logical canvas.
   for (const row of [6, 5]) {
-    await board.click({ position: { x: width / 2, y: height * (48 + 64 * row) / 672 } });
+    const [x,y] = await page.evaluate(r => window.__qi.cellPage(r,4), row);
+    await page.mouse.click(x,y);
   }
   await page.waitForFunction(n => window.__qi.S.n > n && !window.__qi.net.waiting, before);
   // With no playable cards the game may have already ended this turn.
@@ -31,7 +29,7 @@ test('单机版能开局、走棋并完成电脑回合', async ({ page }) => {
     const { pieces, hand, deck } = snap();
     return [cfg.mode, net.avail, pieces.length, hand.r.length + deck.r.length];
   });
-  expect(initial).toEqual(['ai', false, 32, 53]);
+  expect(initial).toEqual(['ai', false, 32, 76]);
   await advancePawn(page);
   await page.waitForFunction(() => {
     const { S } = window.__qi;
@@ -71,7 +69,12 @@ test('快速进房只开一局，走棋后刷新可恢复同一局面', async ({
   await host.waitForFunction(() => window.__qi.net.peers.every(p => p.online && p.name)
     && window.__qi.net.peers.length === 2);
 
-  const snapshot = page => page.evaluate(() => window.__qi.snap());
+  const snapshot = page => page.evaluate(() => {
+    const s = structuredClone(window.__qi.snap());
+    // Each side sees only its own plan faces.
+    for (const card of [...s.hand.r, ...s.hand.b]) if (Strategy.isPlan(card.id)) card.id = 'mask';
+    return s;
+  });
   for (const player of [host, guest]) {
     await expect(player.locator('#lobby')).toBeHidden();
     await player.waitForFunction(() => window.__qi.net.started);

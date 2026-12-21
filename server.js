@@ -3,6 +3,7 @@
 // 乱斗楚河。每个标签页使用一条 SSE 连接，服务器负责席位、出招顺序和回合时限。
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
 const { randomBytes, randomInt } = require('crypto');
+const Strategy = require('./rules');
 const PORT = Number(process.env.PORT) || 3000;
 const INDEX = path.join(__dirname, 'index.html');
 const TURN = 40000, GRACE = 120000, MAX_BODY = 256 * 1024;
@@ -78,9 +79,41 @@ function publicState(s) {
   const counts = cards => ({ r: Array(cards.r.length).fill(null), b: Array(cards.b.length).fill(null) });
   return { ...s, hand: counts(s.hand), deck: counts(s.deck), traps: [] };
 }
+// A plan is represented by a uniform back until its owner draws it. The host
+// creates the basic deck, but never picks or receives the opponent's plan faces.
+function dealPlans(room, state, fresh) {
+  if (fresh) {
+    room.plans = Strategy.blank();
+    room.faces = new Map();
+    room.pool = Strategy.blank();
+  }
+  const live = new Set();
+  for (const side of ['r','b']) {
+    const pool = room.pool[side];
+    state.deck[side] = state.deck[side].map(card => Strategy.isPlan(card) ? 'mask' : card);
+    for (const card of state.hand[side]) {
+      if (card.id !== 'mask' && !Strategy.isPlan(card.id)) continue;
+      if (!room.faces.has(card.uid)) {
+        if (!pool.length) pool.push(...Strategy.ids, ...Strategy.ids);
+        room.faces.set(card.uid, pool.splice(randomInt(pool.length), 1)[0]);
+      }
+      card.id = room.faces.get(card.uid);
+      live.add(card.uid);
+    }
+  }
+  for (const uid of room.faces.keys()) if (!live.has(uid)) room.faces.delete(uid);
+}
+const costly = new Set(['wjqf', 'hsly', 'tsyd', 'ltwj', 'hsqj', 'cmjb', 'tfdf', 'dhls', 'dgxx', 'pfcz', 'smcg', 'jtcl', 'hldj', 'qmlw', 'btxd', 'hpjs', 'mheg', 'tlhz']);
 function snapshot(room, p, t, info) {
-  const state = p.watch ? publicState(room.state) : room.state;
-  push(p, { t, state, gid: state.gid, n: state.n, remaining: Math.max(0, room.deadline - Date.now()), info });
+  const state = p.watch ? publicState(room.state) : { ...room.state, hand: { ...room.state.hand } };
+  const plans = Strategy.blank();
+  for (const side of ['r','b']) {
+    const own = !p.watch && room.players[state.players[side].seat] === p;
+    plans[side] = own ? room.plans[side] : room.plans[side].map(() => ({}));
+    if (!own && !p.watch) state.hand[side] = state.hand[side].map(card =>
+      Strategy.isPlan(card.id) ? { uid:card.uid, id:'mask' } : card);
+  }
+  push(p, { t, state, plans, gid: state.gid, n: state.n, remaining: Math.max(0, room.deadline - Date.now()), info });
 }
 function publish(room, t, info) {
   for (const p of [...room.players, ...room.viewers]) snapshot(room, p, t, info);
@@ -88,6 +121,27 @@ function publish(room, t, info) {
 // 一次只结算一步。两端演算相同种子的动作，先完成的一端提交局面，另一端可在掉线时接手。
 function begin(room, act, expired = false) {
   const s = room.state;
+  const side = s.turn;
+  const onBoard = (r,c) => Number.isInteger(r) && Number.isInteger(c) && r >= 0 && r < 10 && c >= 0 && c < s.cols;
+  if (act.k === 'move' && (!onBoard(act.fr, act.fc) || !onBoard(act.r, act.c))) return 'bad';
+  const card = act.k === 'cast' && s.hand[side].find(c => c.uid === act.uid);
+  if (act.k === 'cast' && (!card || act.side !== side)) return 'bad';
+  const trigger = Strategy.reaction(s, room.plans, act, costly.has(card?.id) ? 4 : 0);
+  let placed = null;
+  if (card && Strategy.isPlan(card.id)) {
+    if (s.mana[side] < 2 || s.silence[side] || room.plans[side].length >= 3 ||
+        room.plans[side].some(x => x.id === card.id)) return 'bad';
+    placed = { id:card.id };
+    if (card.id === 'szdt') {
+      const { r, c } = act.picks?.[0] || {};
+      if (!onBoard(r,c) || s.pieces.some(q => q[2] === r && q[3] === c) ||
+          s.terrain.some(x => x.r === r && x.c === c && x.kind === 'rock')) return 'bad';
+      Object.assign(placed, { r, c });
+    }
+    act = { k:'cast', side, uid:card.uid, seed:act.seed, mask:true };
+  } else act = { ...act, mask:false };
+  act.trigger = trigger;
+  room.placed = placed;
   room.pending = { t: 'act', gid: s.gid, n: s.n + 1, act, expired };
   for (const p of room.players) push(p, room.pending);
 }
@@ -102,7 +156,11 @@ function arm(room) {
 }
 function validState(s) {
   return s && typeof s.gid === 'string' && ['r','b'].includes(s.turn) && Array.isArray(s.pieces) &&
-    Array.isArray(s.traps) && ['r','b'].every(side => Array.isArray(s.hand?.[side]) &&
+    [7,9,11].includes(s.cols) && Array.isArray(s.terrain) && s.terrain.length <= 110 &&
+    s.terrain.every(x => x && ['rock','mud','spring'].includes(x.kind) &&
+      Number.isInteger(x.r) && Number.isInteger(x.c) && x.r >= 0 && x.r < 10 && x.c >= 0 && x.c < s.cols) &&
+    s.pieces.every(q => Array.isArray(q) && q[2] >= 0 && q[2] < 10 && q[3] >= 0 && q[3] < s.cols) && ['r','b'].every(side => Array.isArray(s.hand?.[side]) &&
+      s.hand[side].every(c => c && typeof c.uid === 'string' && typeof c.id === 'string') &&
       Array.isArray(s.deck?.[side]) && s.hand[side].length <= 8 && s.deck[side].length <= 100 &&
       [0,1].includes(s.players?.[side]?.seat)) && s.players.r.seat !== s.players.b.seat;
 }
@@ -175,6 +233,7 @@ function command(p, m) {
     case 'start':
       if (!other?.res || !validState(m.state) || m.state.n !== 0 || m.state.turn !== 'r' ||
           (!s && r.players[0] !== p) || (s && m.rematch !== s.gid)) return 'busy';
+      dealPlans(r, m.state, true);
       r.state = m.state;
       r.pending = null;
       r.deadline = Date.now() + TURN;
@@ -184,19 +243,21 @@ function command(p, m) {
       if (!s || s.winner || r.pending || s.gid !== m.gid || m.n !== s.n + 1 ||
           r.players[s.players[s.turn].seat] !== p || !['move','cast','end'].includes(m.act?.k)) return 'stale';
       if (Date.now() >= r.deadline) { expire(r); return 'late'; }
-      begin(r, m.act);
-      break;
+      return begin(r, m.act);
     case 'sync': {
       const pending = r.pending;
       if (!s || !pending || m.gid !== s.gid || m.n !== pending.n || !validState(m.state) ||
           m.state.n !== m.n || m.state.gid !== s.gid) return;
       const end = pending.act.k === 'end';
       if ((m.state.turn !== s.turn) !== end) return 'bad';
-      r.pending = null;
+      Strategy.change(r.plans, s.turn, pending.act.trigger, r.placed);
+      Strategy.resize(r.plans, s.cols, m.state.cols);
+      dealPlans(r, m.state, false);
+      r.placed = null; r.pending = null;
       r.state = m.state;
       if (end) r.deadline = Date.now() + TURN;
       arm(r);
-      publish(r, 'sync', { side: s.turn, kind: pending.act.k, expired: pending.expired });
+      publish(r, 'sync', { side: s.turn, kind: pending.act.k, expired: pending.expired, revealed:pending.act.trigger?.id });
       if (r.state.winner) roster();
       break;
     }
@@ -219,6 +280,12 @@ function recv(req, res, u) {
 const server = http.createServer((req, res) => {
   let u; try { u = new URL(req.url, 'http://x'); } catch (e) { res.writeHead(400); return res.end(); }
   const p = u.pathname;
+  if (req.method === 'GET' && ['/rules.js','/board3d.js','/vendor/three.min.js','/vendor/three.LICENSE'].includes(p)) {
+    return fs.readFile(path.join(__dirname, p.slice(1)), (err, data) => {
+      res.writeHead(err ? 404 : 200, { 'Content-Type': p.endsWith('.js') ? 'text/javascript; charset=utf-8' : 'text/plain', 'Cache-Control':'no-cache' });
+      res.end(err ? 'not found' : data);
+    });
+  }
   if (req.method === 'GET' && (p === '/' || p === '/index.html')) {
     return fs.readFile(INDEX, (e, buf) => {
       if (e) { res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('找不到 index.html，它要和 server.js 放在同一个文件夹'); }
