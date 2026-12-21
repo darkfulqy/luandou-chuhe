@@ -54,7 +54,7 @@ window.createBoard3D = function createBoard3D(canvas, T, width, height) {
   // Keep text, marks and selectable cells legible above even the highest crest.
   const banks = add(table,plane,new T.MeshBasicMaterial({transparent:true,depthWrite:false}),0,0,5.55);
   banks.renderOrder=-1;
-  let ground, removeScenery;
+  let ground, removeScenery, removeRelics;
   let nextTick=0, waterWidth=0, strip=0;
   // Keeping the frame buffer allows a scissored refresh of just the waves.
   // Skip all pieces outside the band rather than submitting their meshes every tick.
@@ -119,8 +119,9 @@ window.createBoard3D = function createBoard3D(canvas, T, width, height) {
     outside.length=0;
     banks.position.y=-banks.position.z*Math.tan(tilt);
     if (board !== ground) {
-      removeScenery?.();
+      removeScenery?.(); removeRelics?.();
       removeScenery=window.ChuheTerrain.decorate(T,table,w,height);
+      removeRelics=window.decorateRelics?.(T,table,w,height);
       banks.material.map?.dispose();
       banks.material.map=texture(frame.labels);
       banks.material.needsUpdate=true;

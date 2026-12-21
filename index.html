@@ -341,6 +341,7 @@ body.narrow .plate{gap:5px}
 
 
 </style>
+<link rel="stylesheet" href="builder.css">
 </head>
 <body>
 <div id="shaker">
@@ -424,6 +425,7 @@ body.narrow .plate{gap:5px}
           <button id="mAi" class="choice"><i>馬</i><span>打电脑<small>单人练习</small></span></button>
           <button id="mNet" class="choice"><i>車</i><span>联机对战<small>邀请好友</small></span></button>
         </div>
+        <div id="deckEntry"></div>
         <div id="lobbyForm" hidden>
           <button class="go" id="bCreate">开房间</button>
           <div class="row">
@@ -452,8 +454,11 @@ body.narrow .plate{gap:5px}
 </div>
 
 <script src="rules.js"></script>
+<script src="deck-rules.js"></script>
+<script src="builder.js"></script>
 <script src="vendor/three.min.js"></script>
 <script src="terrain.js"></script>
+<script src="relics.js"></script>
 <script src="river.js"></script>
 <script src="impact.js"></script>
 <script src="board3d.js"></script>
@@ -1285,6 +1290,7 @@ function buildBoard() {
   const c=canvas.getContext('2d');
   c.scale(canvas.width/w, canvas.height/H);
   ChuheTerrain.paint(c,w,H,COLS);
+  window.paintRelics?.(c,w,H,COLS);
   return canvas;
 }
 function riverLabels(c,width) {
@@ -1783,6 +1789,7 @@ async function drawCards(side, n) {
   let got = 0;
   for (let i = 0; i < n; i++) {
     const d = drawLogic(side);
+    if (!d) { logLine(NAME[side]+'的自选牌组已抽完'); break; }
     if (d.burned) burnNote(side, d.card);
     else { got++; const [x, y] = kingXY(side); floatText(x + (i % 2 ? 26 : -26), y - 40, '牌 +1', '#e8ffb0', 24); }
     refreshUI(); await sleep(320);
@@ -2505,8 +2512,8 @@ const SKILLS = [
 ];
 const SK = Object.fromEntries(SKILLS.map(s => [s.id, s]));
 SK.mask={ id:'mask', name:'暗谋', cost:2, glyph:'谋', cat:'暗谋',color:'#d6a4ff', short:'暗中布置，伺机而动', desc:'暗谋尚未揭晓。', lore:'', secret:true };
-const RAR = ['废牌', '凡品', '上品', '珍品', '绝品'];
-const rarOf = sk => sk.tok ? 0 : sk.cost >= 7 ? 4 : sk.cost >= 5 ? 3 : sk.cost >= 3 ? 2 : 1;
+const RAR = ['废牌', '凡品', '上品', '珍品', '传说'];
+const rarOf = sk => sk.tok ? 0 : DeckRules.limit(sk.id) === 1 ? 4 : sk.cost >= 5 ? 3 : sk.cost >= 3 ? 2 : 1;
 // 牌库 76 张：默认 3 费以内的各两张，其余各一张；牌上写了 n 的按 n 算；衍生的废牌（tok）不进牌库
 function deckList() { const d = []; for (const sk of SKILLS) { if (sk.tok) continue; const n = sk.n || (sk.cost <= 3 ? 2 : 1); for (let i = 0; i < n; i++) d.push(sk.id); } return d; }
 
@@ -2881,7 +2888,7 @@ function initialSnapshot(seed, players) {
     mana: { r: 0, b: 0 }, maxMana: { r: 1, b: 1 }, hand: { r: [], b: [] }, deck: { r: lshuffle(deckList()), b: lshuffle(deckList()) }, drawn: { r: 0, b: 0 },
     sub: { r: false, b: false }, silence: { r: 0, b: 0 }, movesLeft: 1, moveIdx: 0, boosted: false, winner: null, players,
     owe: { r: 0, b: 0 }, lastCard: { r: null, b: null },
-    cols:9, terrain:[], pieces: grid.flat().filter(Boolean),
+    cols:9, constructed:{r:0,b:0}, terrain:[], pieces: grid.flat().filter(Boolean),
   };
   // Guarantee one affordable battlefield card and one hidden plan without changing deck totals.
   for(const side of ['r','b']) {
@@ -2901,7 +2908,7 @@ function snap() {
     gid: S.gid, n: S.n, turn: S.turn, mana: S.mana, maxMana: S.maxMana, hand: S.hand, deck: S.deck, drawn: S.drawn,
     sub: S.sub, silence: S.silence, movesLeft: S.movesLeft, moveIdx: S.moveIdx, boosted: S.boosted, winner: S.winner, players: S.players,
     owe: S.owe, lastCard: S.lastCard,
-    cols:COLS, terrain:S.terrain.map(t=>({...t})),
+    cols:COLS, constructed:S.constructed, terrain:S.terrain.map(t=>({...t})),
     pieces: all().map(p => [p.side, p.type, p.r, p.c, p.frozen, p.shield, p.tired ? 1 : 0, p.form, p.formT, p.ice ? 1 : 0, p.size||0, p.sizeT||0, p.dr||0, p.dc||0]),
   };
 }
@@ -2935,13 +2942,14 @@ function loadState(st, o = {}) {
     gid: d.gid, n: d.n | 0, turn: d.turn === 'b' ? 'b' : 'r', mana: d.mana, maxMana: d.maxMana, hand: d.hand, deck: d.deck, drawn: d.drawn,
     sub: d.sub, silence: d.silence, movesLeft: d.movesLeft | 0, moveIdx: d.moveIdx | 0, boosted: !!d.boosted, winner: d.winner || null, players: d.players || {},
     owe: d.owe || { r: 0, b: 0 }, lastCard: d.lastCard || { r: null, b: null },
-    terrain:d.terrain || [],
+    constructed:d.constructed || {r:0,b:0}, terrain:d.terrain || [],
     busy: false, sel: null, selMoves: [], targeting: null, hover: null, last: null,
   };
   showIntroDesc(); refreshUI(o.deal !== false);
   if (S.winner) showOver();
 }
 function drawLogic(side) {
+  if (!S.deck[side].length && S.constructed[side]) return null;
   if (!S.deck[side].length) S.deck[side] = lshuffle(deckList());   // 牌库抽干就重洗一副
   const card = { uid: side + (++S.drawn[side]), id: S.deck[side].pop() };
   if (S.hand[side].length >= HAND_MAX) return { card, burned: true };
@@ -2964,7 +2972,8 @@ async function endTurnFlow() {
   const d = drawLogic(o);
   refreshUI(); sfx.turn();
   floatText(W / 2, H / 2, o === me ? '你的回合' : '对手回合', o === me ? '#ffe3a8' : '#a39078', 44);
-  if (d.burned) { logSkill(o,d.card.id,'手牌满了，烧掉'); if (o === me) toast('手牌满了，新抽的牌被烧掉'); }
+  if (!d) logLine(NAME[o]+'的自选牌组已抽完，本回合不抽牌');
+  else if (d.burned) { logSkill(o,d.card.id,'手牌满了，烧掉'); if (o === me) toast('手牌满了，新抽的牌被烧掉'); }
   else if (owed && o === me) toast('竭泽而渔的代价：这回合没有气');
   await sleep(480);
   const mk0 = king(o); if (mk0 && mk0.form === 'm' && !mk0.frozen) await monkeyHop(mk0);
@@ -3267,7 +3276,7 @@ function connect() {
   net.es?.close();
   net.conn = false;
   const query = new URLSearchParams({ room: net.room || '', pid: net.pid, name: nick(),
-    watch: net.watch ? '1' : '0', mode: net.mode });
+    watch: net.watch ? '1' : '0', mode: net.mode, constructed: net.loadout ? '1' : '0' });
   const es = net.es = new EventSource('api/events?' + query);
   es.onerror = () => {
     if (net.es !== es) return;
@@ -3279,13 +3288,13 @@ function connect() {
 function resetRoom() {
   net.es?.close();
   Object.assign(net, { room: null, es: null, startSent: null, conn: false, peers: [], started: false,
-    waiting: false, seat: -1, viewers: 0, watch: false });
+    waiting: false, seat: -1, viewers: 0, watch: false, loadout:null });
   document.body.classList.remove('watching');
   try { sessionStorage.removeItem('luandou.room'); sessionStorage.removeItem('luandou.watch'); } catch {}
 }
 function netOpen(room, watch = false) {
   resetRoom();
-  net.room = room; net.watch = watch; cfg.mode = 'net';
+  net.room = room; net.watch = watch; net.loadout=watch ? null : builder.selected(); cfg.mode = 'net';
   document.body.classList.toggle('watching', watch);
   try { sessionStorage.setItem('luandou.room', room); sessionStorage.setItem('luandou.watch', watch ? '1' : '0'); } catch {}
   showLobby(watch ? '正在进入观战席…' : '正在进入房间…');
@@ -3301,6 +3310,15 @@ function netRecv(m) {
     }
     case 'hello':
       net.conn = true; net.id = m.id; net.seat = m.seat;
+      if (m.needDeck && net.room && !net.watch) {
+        const es=net.es;
+        netSend({t:'deck',cards:net.loadout}).then(async result=>{
+          if (!result.err || net.es!==es) return;
+          if (result.err==='network') { connect(); return; }
+          await returnHome();
+          message('牌组未通过校验，请重新选择。');
+        });
+      }
       if (!net.room) netSend({ t:'profile', name:nick(), mode:net.mode });
       $('#presence').textContent = '● 在线'; renderNetTag();
       if (net.room && !net.started) message(net.watch ? '正在同步棋局…' : '可以从在线棋友中邀请对手。');
@@ -3368,7 +3386,7 @@ function netRecv(m) {
 }
 function maybeStart(m) {
   if (net.seat !== 0 || m.hasState) return;
-  if (m.list.filter(p => p.online).length < 2) { net.startSent = null; return; }
+  if (m.list.filter(p => p.online && p.ready!==false).length < 2) { net.startSent = null; return; }
   const now = performance.now();
   if (net.startSent !== null && now - net.startSent < 3000) return;
   net.startSent = now;
@@ -3450,6 +3468,7 @@ function showLobby(msg, online = false) {
   stopClock(); dismissInvite(); setTab(false);
   lobbyEl.classList.add('on');
   $('#shaker').inert = true;
+  $('#deckEntry').hidden = inRoom;
   $('#modeSelect').hidden = inRoom; $('#lobbyRoom').hidden = !inRoom;
   $('#lobbyForm').hidden = inRoom || !online || !net.avail;
   $('#nick').disabled = inRoom;
@@ -3464,7 +3483,7 @@ function showLobby(msg, online = false) {
   renderRoster();
 }
 function hideLobby() {
-  dismissInvite();
+  builder.close(); dismissInvite();
   lobbyEl.classList.remove('on'); $('#shaker').inert = false;
   layout();
 }
@@ -3694,7 +3713,7 @@ function showIntroDesc() {
     descEl.innerHTML = '<b>观战席</b><div>红方在下，黑方在上。蜡烛燃尽自动换手。这里只显示双方手牌数量。</div>';
     return;
   }
-  descEl.innerHTML = '<b>怎么玩</b><div>点自己的棋子再点落点走棋，每回合走一步；吃掉对方将帅就赢。每回合气珠加一颗并回满、抽一张牌。手牌在底下，出牌靠拖：不用选目标的牌，拖出手牌松手就放；要选目标的牌，拖出去会变成瞄准箭头，指到目标上松手。拖回手牌就是取消。出牌不占走棋步数，忙完点"结束回合"。</div><div class="lore">将帅有天命护体，技能杀不死，只能走棋去吃。手牌最多 8 张，再抽就烧掉。一共 49 种牌，牌库 76 张。</div>';
+  descEl.innerHTML = '<b>怎么玩</b><div>点自己的棋子再点落点走棋，每回合走一步；吃掉对方将帅就赢。每回合气珠加一颗并回满、抽一张牌。手牌在底下，出牌靠拖：不用选目标的牌，拖出手牌松手就放；要选目标的牌，拖出去会变成瞄准箭头，指到目标上松手。拖回手牌就是取消。出牌不占走棋步数，忙完点"结束回合"。</div><div class="lore">将帅有天命护体，技能杀不死，只能走棋去吃。手牌最多 8 张，再抽就烧掉。' + (S.constructed[me] ? '自选牌组 '+S.constructed[me]+' 张，抽完不再补牌。' : '经典牌库共 49 种牌，76 张。') + '</div>';
 }
 function showDesc(sk) {
   descEl.innerHTML = `<b>${sk.name}</b><span class="pill" style="--c:${sk.color}">${sk.cat} · ${sk.cost} 气 · ${RAR[rarOf(sk)]}</span><div>${sk.desc}</div><div class="lore">${sk.lore}</div>`;
@@ -3794,8 +3813,19 @@ function newLocalGame() {
   cfg.mode = 'ai'; resetFx();
   enqueue(() => {
     setDeadline(Date.now() + 40000);
-    loadState(initialSnapshot(newSeed(), { r:{ name:'你' }, b:{ name:'电脑' } }));
-    clearHistory(); logLine('开局，你执红先走。'); renderClock(); layout();
+    const state=initialSnapshot(newSeed(), { r:{ name:'你' }, b:{ name:'电脑' } });
+    const cards=builder.selected();
+    if (cards) {
+      const randomIndex=n=>Math.floor(lrand()*n);
+      DeckRules.deal(state,'r',cards,randomIndex);
+      // Give the computer a legal 40-card deck with a range of mana costs.
+      const full=lshuffle(deckList()), ai=full.slice(0,DeckRules.MAX);
+      DeckRules.deal(state,'b',ai,randomIndex);
+    }
+    loadState(state);
+    clearHistory(); logLine('开局，你执红先走。');
+    if (cards) logLine('已装配自选牌组 · '+cards.length+' 张');
+    renderClock(); layout();
   });
 }
 function start() {
@@ -3834,6 +3864,7 @@ if (document.fonts && document.fonts.load) {
   }).catch(() => {});
 }
 
+const builder=window.createDeckBuilder({root:$('#deckEntry'),skills:SKILLS.filter(sk=>!sk.tok),art});
 start();
 function openBook() {
   const book=$('#book'); book.replaceChildren();
