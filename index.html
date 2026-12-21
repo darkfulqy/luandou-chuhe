@@ -180,24 +180,78 @@ body.narrow .brand h1{font-size:24px}
 body.narrow .btn,body.narrow .seg button{font-size:12px;padding:5px 8px}
 body.narrow #shaker{padding:6px 10px 0}
 
-/* ---------- 联机大厅 ---------- */
-.modal{position:fixed;inset:0;z-index:80;display:none;place-items:center;padding:16px;background:rgba(6,4,3,.8);backdrop-filter:blur(4px)}
-.modal.on{display:grid}
-.sheet{width:min(420px,100%);display:flex;flex-direction:column;gap:10px;padding:22px 22px 18px;border:1px solid var(--gold);border-radius:16px;background:linear-gradient(180deg,#21170f,#120c08);box-shadow:0 30px 80px rgba(0,0,0,.7),0 0 60px rgba(200,50,30,.25)}
-.sheet h2{margin:0;font-family:var(--disp);font-weight:400;font-size:40px;line-height:1.1;color:var(--gold-hi);text-shadow:0 0 22px rgba(255,90,40,.6),2px 2px 0 #6a120c;text-wrap:balance}
-.sheet .msg{margin:0;color:var(--ash);font-size:13px;min-height:1.5em}
-.sheet label,.sheet .or{font-size:12px;color:var(--ash)}
-.sheet input{width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--seam);background:rgba(0,0,0,.35)}
-.sheet .row{display:flex;gap:8px}
-.sheet .row input{flex:1;min-width:0}
-.sheet .go{font-size:24px;align-self:stretch}
-#lobbyForm,#lobbyRoom{display:flex;flex-direction:column;gap:8px}
-#lobbyRoom[hidden],#lobbyForm[hidden]{display:none}
-#lobbyForm.invite #bCreate,#lobbyForm.invite .or{display:none}
-#lobbyForm.invite .row{flex-direction:column}
-.roomNo{font-size:13px;color:var(--ash)}
-.roomNo b{font-family:var(--disp);font-weight:400;font-size:44px;line-height:1;letter-spacing:.12em;color:var(--gold-hi);margin-left:8px;font-variant-numeric:tabular-nums}
-#lobbyWho{margin:0;font-size:13px;color:var(--gold)}
+/* ---------- 棋馆 ---------- */
+[hidden]{display:none!important}
+.modal{position:fixed;inset:0;z-index:100;display:none;overflow:auto;padding:24px 16px;background:radial-gradient(ellipse at 20% 5%,#55241566,transparent 55%),radial-gradient(ellipse at 80% 100%,#45260966,transparent 50%),#0e0a08}
+.modal.on{display:flex}
+.modal:before{content:"";position:fixed;inset:0;pointer-events:none;background-image:linear-gradient(#ffdc9210 1px,transparent 1px),linear-gradient(90deg,#ffdc9210 1px,transparent 1px);background-size:68px 68px;mask-image:radial-gradient(ellipse,#0007,#0001)}
+.sheet{position:relative;margin:auto;width:min(850px,100%);border:1px solid #876139;border-radius:22px;overflow:hidden;background:linear-gradient(120deg,#231810,#130f0b);box-shadow:0 30px 90px #000a,inset 0 0 0 4px #190f08,inset 0 0 0 5px #70503255}
+.hero{position:relative;isolation:isolate;overflow:hidden;padding:30px 38px 25px;background:radial-gradient(ellipse 32% 120% at 73% 90%,#c84d2044,transparent),linear-gradient(110deg,#240b06,#632015 69%,#30100c);border-bottom:1px solid #946132}
+.hero:before,.hero:after{content:"";position:absolute;inset:0;z-index:-1}
+.hero:before{background:repeating-linear-gradient(0deg,#ffd18628 0 1px,transparent 1px 38px),repeating-linear-gradient(90deg,#ffd18628 0 1px,transparent 1px 38px);transform:scale(1.65) skew(-32deg) rotate(-15deg);mask-image:linear-gradient(90deg,transparent 40%,black)}
+.hero:after{z-index:-2;background:#12080580;clip-path:polygon(12% 100%,30% 86%,34% 91%,47% 70%,49% 73%,55% 61%,68% 92%,78% 74%,83% 82%,93% 58%,96% 61%,100% 52%,100% 100%)}
+.eyebrow{display:flex;align-items:center;gap:10px;font-size:12px;letter-spacing:.35em;color:#e6b879}
+.eyebrow i{font:18px var(--disp);padding:1px 3px;letter-spacing:0;border:1px solid #fca26f;border-radius:4px;color:#ffe7b2;background:#a62617;transform:rotate(-5deg)}
+.sheet h2{margin:10px 0 4px;font:400 clamp(44px,6vw,72px)/1.1 var(--disp);color:#ffe6ae;letter-spacing:.08em;text-shadow:0 4px 2px #410a03,0 0 24px #ffa05744}
+.tagline{color:#efcaa2;font-size:13px;letter-spacing:.16em}
+.duel{position:absolute;right:7%;top:10%;height:78%;aspect-ratio:1.65;transform:rotate(-11deg);z-index:-1}
+.duel i,.choice i{position:absolute;display:grid;place-items:center;width:47%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 33% 22%,#64778d,#161e28 66%,#080c12);color:#dcefff;font:400 clamp(44px,8vw,82px)/1 var(--disp);border:2px solid #8398af;outline:1px solid #bbd3ea99;outline-offset:-8px;box-shadow:0 7px #101117,0 14px 18px #000a,inset 0 -5px 10px #0005;text-shadow:0 3px 3px #0007}
+.duel i:first-child{right:0;top:2%;transform:rotate(26deg)}
+.duel i{z-index:1}.duel i:last-child,.choice:last-child i{left:11%;bottom:0;color:#ffedbd;background:radial-gradient(circle at 34% 18%,#ff755a,#bf2019 55%,#590906);border-color:#ffce7b;outline-color:#ffdf94;box-shadow:0 7px #5a0e06,0 14px 22px #0009,inset 0 -6px 10px #0004}
+.hallContent{display:grid;grid-template-columns:1.2fr 1fr;gap:32px;padding:30px 36px 32px}
+.entry,.community{min-width:0}
+.profile,.row,.hallItem,#inviteBox,.tabs{display:flex;align-items:center;gap:10px}
+.sheet input{background:#0f0a07aa;border:1px solid #5e442d;border-radius:8px;padding:9px 10px;min-width:0;flex:1}
+.profile label,.msg,.rule,.hallItem small,.empty{font-size:13px;color:#c3ab90}
+#presence{font-size:12px;color:#a8d7a7}
+#modeSelect{display:flex;gap:12px;margin-top:18px}
+.choice{cursor:pointer;display:flex;align-items:center;justify-content:center;gap:12px;flex:1;padding:18px 0;border-radius:12px;border:1px solid #526077;background:linear-gradient(145deg,#273344,#161b23);color:#deedff;font:22px var(--disp)}
+.choice:last-child{border-color:#b3633c;background:linear-gradient(145deg,#772c20,#40150e);color:#ffe6ac}
+.choice i,.choice:last-child i{position:static;width:36px;font-size:22px;outline-offset:-4px;border-width:1px;box-shadow:0 3px 6px #0009}
+.choice span{display:grid;text-align:left;gap:3px}
+.choice small{font:12px var(--body);color:inherit;opacity:.7}
+.choice:hover,.choice.on{border-color:#ffcc80;box-shadow:0 0 16px #ff8e2821}
+#lobbyForm,#lobbyRoom{display:grid;gap:12px;margin-top:16px}
+#lobbyForm .go{font-size:22px}
+.roomNo{color:var(--ash)}.roomNo b{font:38px var(--disp);color:var(--gold-hi);letter-spacing:.16em;margin-left:14px}
+#lobbyWho{margin:0;color:var(--gold)}
+.msg{margin:14px 0;min-height:1.5em;color:#d9b98f}
+.rule{border-top:1px solid var(--seam);padding-top:16px;color:#ad9576;letter-spacing:.1em}
+.tabs{border-bottom:1px solid var(--seam);gap:22px}
+.tabs button{padding:8px 0 11px;background:none;border:none;border-bottom:2px solid transparent;cursor:pointer;color:var(--ash);font-size:15px}
+.tabs button.selected{color:var(--gold-hi);border-color:#f4bb67}
+.tabs span{font-size:13px;margin-left:4px}
+.hallList{max-height:255px;overflow:auto;scrollbar-width:thin}
+.hallItem{padding:10px 2px;min-height:54px;border-bottom:1px solid #ffffff0f}
+.hallItem span{flex:1;word-break:break-word}
+.hallItem span small{display:block}
+.hallItem i{font:18px var(--disp);border:1px solid #86633e;width:31px;height:31px;display:grid;place-items:center;border-radius:50%;color:#ffda96;background:#4e341f}
+.empty{margin:24px 0;line-height:1.9}
+#inviteBox{background:#602419;padding:16px 24px;border-top:1px solid #b9804c;color:var(--gold-hi);flex-wrap:wrap}
+#inviteBox span{flex:1;min-width:120px}
+@media(max-width:730px){
+ .modal{padding:10px}.hallContent{grid-template-columns:1fr;gap:14px;padding:18px}.hero{padding:20px}.duel{width:33%;right:4%;height:auto;top:18%}.duel i{font-size:7vw;outline-offset:-5px}.tagline{font-size:11px;letter-spacing:.06em}.sheet h2{font-size:10vw}
+ .choice{padding:12px 0;font-size:19px;gap:7px}.choice i,.choice:last-child i{width:29px;font-size:18px}.hallList{max-height:215px}.rule{padding-top:10px}.msg{margin:10px 0}
+}
+/* 烛台，蜡身随剩余时间变短，火光跟随烛芯。 */
+#turnClock{display:flex;align-items:center;gap:9px;height:56px;padding:0 14px 0 7px;border:1px solid #80522c;border-radius:11px;background:linear-gradient(110deg,#39200f,#160f0b);color:#ffe3a8;font-size:13px;white-space:nowrap}
+#turnClock strong{font-size:23px;font-variant-numeric:tabular-nums;font-weight:500}
+.stand{width:27px;height:44px;position:relative;border-bottom:4px ridge #e5a445}
+.wax{position:absolute;bottom:0;left:6px;width:15px;height:calc(3px + 22px * var(--wax,1));border-radius:4px 4px 1px 1px;background:linear-gradient(90deg,#a42919,#f46c3b 28%,#e7401a 69%,#7c160a);box-shadow:inset 0 3px #ffd58a;transition:height .23s linear}
+.wax:before{content:"";position:absolute;top:-4px;left:7px;height:6px;width:2px;background:#38200f}
+.wax:after{content:"";position:absolute;bottom:calc(100% + 3px);left:3px;width:9px;height:15px;border-radius:75% 12% 63% 45%;background:radial-gradient(ellipse at 48% 68%,#fffad6 23%,#ffd049 49%,#ff6900 75%);box-shadow:0 0 9px #ff9a18,0 0 22px #ff6518;animation:flicker .38s ease-in-out infinite alternate;transform-origin:50% 96%}
+@keyframes flicker{from{transform:rotate(9deg) scaleY(.86)}to{transform:rotate(-7deg) scaleY(1.08)}}
+#turnClock.low{color:#ff9678;border-color:#d65b37;box-shadow:0 0 14px #ff3a1726}
+#turnClock.out .wax:after{display:none}
+@media(prefers-reduced-motion:reduce){.wax:after{animation:none}}
+body.watching #cards,body.watching #pile,body.watching #bAgain,body.watching #bNew{display:none}
+body.narrow #turnClock{order:-1;height:47px;padding-right:8px;gap:5px}
+body.narrow .stand{transform:scale(.85)}
+body.narrow .tools{gap:5px}
+body.narrow #turnClock strong{font-size:19px}
+body.narrow .gems{gap:1px}
+body.narrow .gem{width:6px}
+body.narrow .plate{gap:5px}
 
 /* ---------- 大招字幕 ---------- */
 #splash{--c:#e3b866;position:fixed;inset:0;z-index:60;display:none;place-items:center;pointer-events:none;overflow:hidden}
@@ -234,11 +288,10 @@ body.narrow #shaker{padding:6px 10px 0}
 <div id="shaker">
   <header class="top">
     <div class="brand"><h1>乱斗楚河</h1><span class="tag">成语卡牌象棋</span></div>
+    <div id="turnClock" hidden><div class="stand" aria-hidden="true"><div class="wax"></div></div><span id="clockSide"></span><strong id="seconds">40s</strong></div>
     <div class="tools">
       <span id="netTag"></span>
-      <div class="seg" role="group" aria-label="对手">
-        <button type="button" id="mAi">打电脑</button><button type="button" id="mNet">联机对战</button>
-      </div>
+      <button type="button" id="home" class="btn strong">大厅</button>
       <button type="button" class="btn" id="bSound">音效 开</button>
       <button type="button" class="btn" id="bShake">震屏 开</button>
       <button type="button" class="btn strong" id="bNew">新开一局</button>
@@ -268,27 +321,45 @@ body.narrow #shaker{padding:6px 10px 0}
 <div id="pile"></div>
 <div id="flash"></div>
 <div id="splash"><div class="veil"></div><div class="band"></div><div class="inner"><div class="who"></div><div class="chars"></div><div class="sub"></div></div></div>
-<div id="lobby" class="modal" role="dialog" aria-modal="true" aria-labelledby="lobbyTtl">
+<div id="lobby" class="modal on" role="dialog" aria-modal="true" aria-labelledby="lobbyTtl">
   <div class="sheet">
-    <h2 id="lobbyTtl">联机对战</h2>
-    <p class="msg" id="lobbyMsg"></p>
-    <div id="lobbyForm">
-      <label for="nick">你的名号</label>
-      <input id="nick" type="text" maxlength="8" autocomplete="off" placeholder="比如：楚霸王">
-      <button type="button" class="go" id="bCreate">开房间</button>
-      <div class="or">或者进同学开好的房间</div>
-      <div class="row">
-        <input id="roomCode" type="text" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4 位房间号" aria-label="房间号">
-        <button type="button" class="btn strong" id="bJoin">加入</button>
+    <div class="hero">
+      <div class="heroText"><div class="eyebrow"><i>棋</i> 成语卡牌象棋</div>
+      <h2 id="lobbyTtl">乱斗楚河</h2>
+      <div class="tagline">一局三十八计，一招扭转乾坤。</div></div>
+      <div class="duel" aria-hidden="true"><i>将</i><i>帅</i></div>
+    </div>
+    <div class="hallContent">
+      <div class="entry">
+        <div class="profile"><label for="nick">名号</label><input id="nick" type="text" maxlength="8" autocomplete="off" placeholder="输入名号"><span id="presence"></span></div>
+        <div id="modeSelect">
+          <button id="mAi" class="choice"><i>馬</i><span>打电脑<small>单人练习</small></span></button>
+          <button id="mNet" class="choice"><i>車</i><span>联机对战<small>邀请好友</small></span></button>
+        </div>
+        <div id="lobbyForm" hidden>
+          <button class="go" id="bCreate">开房间</button>
+          <div class="row">
+            <input id="roomCode" type="text" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4 位房间号" aria-label="房间号">
+            <button class="btn strong" id="bJoin">加入</button>
+            <button class="btn" id="bWatch">观战</button>
+          </div>
+        </div>
+        <div id="lobbyRoom" hidden>
+          <div class="roomNo">房间号<b id="roomNo"></b></div>
+          <p id="lobbyWho"></p>
+          <div class="row"><input id="roomLink" type="text" readonly aria-label="邀请链接"><button class="btn strong" id="bCopy">复制邀请链接</button></div>
+          <button class="btn" id="bLobbyClose">退出房间，返回大厅</button>
+        </div>
+        <p id="lobbyMsg" class="msg" role="status"></p>
+        <div class="rule">每回合 40 秒 · 烛尽自动换手</div>
+      </div>
+      <div class="community">
+        <div class="tabs"><button id="peopleTab" class="selected">在线棋友 <span></span></button><button id="gamesTab">观战 <span></span></button></div>
+        <div id="people" class="hallList"></div>
+        <div id="games" class="hallList" hidden></div>
       </div>
     </div>
-    <div id="lobbyRoom" hidden>
-      <div class="roomNo">房间号<b id="roomNo"></b></div>
-      <input id="roomLink" type="text" readonly aria-label="邀请链接">
-      <button type="button" class="btn strong" id="bCopy">复制邀请链接</button>
-      <p id="lobbyWho"></p>
-    </div>
-    <button type="button" class="btn" id="bLobbyClose">不联机了，打电脑</button>
+    <div id="inviteBox" role="alert" hidden><span id="inviteText"></span><button class="btn" id="decline">婉拒</button><button class="btn strong" id="accept">应战</button></div>
   </div>
 </div>
 
@@ -501,7 +572,8 @@ const vuln = p => p.type !== 'K' && !p.shield;          // 将帅和"一夫当�
 const targets = s => foes(s).filter(vuln);
 const palace = (r, c) => (c < 3 || c > 5) ? 0 : (r <= 2 ? 1 : (r >= 7 ? 2 : 0));
 const cellsAround = (r, c) => { const a = []; for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) if (inB(r + dr, c + dc)) a.push([r + dr, c + dc]); return a; };
-const canAct = () => !!S && !S.busy && !S.winner && S.turn === me;
+const canAct = () => !!S && !S.busy && !S.winner && S.turn === me && Date.now() < deadline &&
+  (cfg.mode !== 'net' || (net.started && net.conn && !net.watch && !net.waiting));
 function pname(side) {
   const pl = (S && S.players && S.players[side]) || {};
   if (cfg.mode === 'net') { const pr = net.peers[pl.seat]; return (pr && pr.name) || pl.name || NAME[side]; }
@@ -1105,7 +1177,7 @@ function frame(now) {
   let sdt = dt; if (view.freeze > 0) { view.freeze -= dt; sdt = 0; }   // 命中瞬间的顿帧
   updTweens(sdt); updParts(sdt); updFx(sdt); updGhosts(sdt);
   view.zoom += (1 - view.zoom) * Math.min(1, dt * 9);
-  drawBoard(); drawFx(); drawAim();
+  if (!lobbyEl.classList.contains('on')) { drawBoard(); drawFx(); drawAim(); }
 }
 function loop(now) { frame(now); requestAnimationFrame(loop); }
 requestAnimationFrame(loop);
@@ -1978,7 +2050,7 @@ function pilePos() {
 }
 function playable(card) { return canAct() && !whyNot(SK[card.id], me); }
 function layoutHand() {
-  if (!S) return;
+  if (!S || net.watch) return;
   const cards = S.hand[me], n = cards.length; if (!n) return;
   const z = handZone(), spacing = n > 1 ? Math.min(z.cw * .8, (z.w - z.cw) / (n - 1)) : 0, step = Math.min(5, 26 / n);
   cards.forEach((c, i) => {
@@ -2008,7 +2080,7 @@ function addHandCard(card, delay, deal) {
   }
 }
 function syncHand(deal = true) {
-  if (!S) return;
+  if (!S || net.watch) return;
   const cards = S.hand[me], keep = new Set(cards.map(c => c.uid));
   for (const [id, o] of hand.els) if (!keep.has(id)) { o.el.remove(); hand.els.delete(id); }
   let k = 0; const placed = [];
@@ -2246,7 +2318,7 @@ function loadState(st, o = {}) {
     traps: (d.traps || []).map(t => ({ r: t.r, c: t.c, side: t.side, s: 1 })),
     busy: false, sel: null, selMoves: [], targeting: null, hover: null, last: null,
   };
-  syncSeg(); showIntroDesc(); refreshUI(o.deal !== false);
+  showIntroDesc(); refreshUI(o.deal !== false);
   if (S.winner) showOver();
 }
 function drawLogic(side) {
@@ -2304,7 +2376,13 @@ async function castCard(side, id, picks) {
   setTint(null);
 }
 function showOver() {
+  stopClock();
   const win = S.winner;
+  if (net.watch) {
+    $('#overTtl').textContent = win === 'r' ? '红方胜' : '黑方胜';
+    $('#overSub').textContent = pname(win) + ' 拿下这一局。';
+    overEl.classList.add('on'); return;
+  }
   $('#overTtl').textContent = win === me ? '你赢了' : '你输了';
   $('#overTtl').style.color = win === me ? '#ffe3a8' : '#a9cbea';
   $('#overSub').textContent = cfg.mode === 'net' ? `${pname(win)} 拿下这一局。再来一局会互换先后手。` : (win === me ? '电脑被你打服了。' : '被电脑收拾了，再来。');
@@ -2366,28 +2444,42 @@ async function doMove(p, r, c) {
   if (ek && attackedBy(p.side).has(ek.r * 9 + ek.c)) { floatText(ek.x, ek.y - 42, '将军', '#ff5a4a', 34); sfx.check(); }
 }
 // 一步出招：move 走棋 / cast 出牌 / end 结束回合。自己的、电脑的、联机对面的都走这里。
-async function perform(a) {
+async function perform(a, expired = false) {
+  if (expired) timeUp();
   S.busy = true; seedLogic(a.seed); refreshUI();
   if (a.k === 'move') { const p = B[a.fr] && B[a.fr][a.fc]; if (p && p.side === S.turn && S.movesLeft > 0) await doMove(p, a.r, a.c); }
   else if (a.k === 'cast') { if (a.side === S.turn) await castCard(a.side, a.uid, a.picks || []); }
-  else if (a.k === 'end') await endTurnFlow();
+  else if (a.k === 'end') {
+    await endTurnFlow();
+    if (cfg.mode === 'ai') setDeadline(Date.now() + 40000);
+  }
   S.busy = false; refreshUI();
 }
-function submit(a) {
-  if (!canAct()) return;
-  S.busy = true; a.seed = newSeed();
-  const gid = S.gid, n = S.n + 1, online = cfg.mode === 'net';
-  if (online) netSend({ t: 'act', gid, n, act: a });
+function submit(a, expired = false) {
+  if (!canAct() && !(expired && cfg.mode === 'ai' && a.k === 'end')) return;
+  a.seed = newSeed();
+  const gid = S.gid, n = S.n + 1;
+  if (cfg.mode === 'net') {
+    net.waiting = true; renderPlates();
+    const es = net.es;
+    netSend({ t:'act', gid, n, act:a }).then(result => {
+      if (result.err && es === net.es && result.err !== 'late') connect();
+    });
+    return;
+  }
+  S.busy = true;
   enqueue(async () => {
     if (!S || S.gid !== gid) return;
-    await perform(a); S.n = n;
-    if (online) netSend({ t: 'sync', gid, n, auth: true, state: snap() });
+    await perform(a, expired); S.n = n;
     afterLocal();
   });
 }
 function afterLocal() {
   if (S.winner) return;
-  if (cfg.mode === 'ai' && S.turn !== me) { aiTurn(); return; }
+  if (cfg.mode === 'ai' && S.turn !== me) {
+    aiTurn().catch(e => { if (e !== EPOCH) console.error(e); });
+    return;
+  }
   // 步数走完、手里也没有能出的牌：替你结束回合
   if (S.turn === me && S.movesLeft <= 0 && !S.hand[me].some(c => !whyNot(SK[c.id], me))) {
     const e = epoch; setTimeout(() => { if (e === epoch && canAct() && S.movesLeft <= 0) submit({ k: 'end' }); }, 450);
@@ -2410,15 +2502,15 @@ function pickMove(side) {
   }
   return bst;
 }
-function runAct(a) { a.seed = newSeed(); return enqueue(async () => { await perform(a); S.n++; }); }
+function runAct(a) { a.seed = newSeed(); return enqueue(async () => { await perform(a, a.k === 'end' && Date.now() >= deadline); S.n++; }); }
 async function aiTurn() {
   const e = epoch, side = opp(me);
   await sleep(650);
-  if (!S.silence[side] && S.cow[side]) {      // 中了对牛弹琴：拿最便宜的小牌去垫，没有就这回合不出牌
+  if (Date.now() < deadline && !S.silence[side] && S.cow[side]) {      // 中了对牛弹琴：拿最便宜的小牌去垫，没有就这回合不出牌
     const c = best(S.hand[side].filter(q => SK[q.id].cost <= Math.min(3, S.mana[side])), q => -SK[q.id].cost);
     if (c) { await runAct({ k: 'cast', side, uid: c.uid, picks: [] }); if (e !== epoch || S.winner) return; await sleep(350); }
   }
-  if (!S.silence[side] && !S.cow[side]) for (let n = 0; n < 3; n++) {
+  if (!S.silence[side] && !S.cow[side]) for (let n = 0; n < 3 && Date.now() < deadline; n++) {
     let chosen = null;
     for (const c of shuffle(S.hand[side].slice())) {
       const sk = SK[c.id]; if (S.mana[side] < sk.cost || (sk.can && !sk.can(side))) continue;
@@ -2429,7 +2521,7 @@ async function aiTurn() {
     if (e !== epoch || S.winner) return;
     await sleep(350);
   }
-  while (S.movesLeft > 0 && !S.winner) {
+  while (S.movesLeft > 0 && !S.winner && Date.now() < deadline) {
     const mv = pickMove(side); if (!mv) break;
     await runAct({ k: 'move', fr: mv.p.r, fc: mv.p.c, r: mv.r, c: mv.c });
     if (e !== epoch) return;
@@ -2438,113 +2530,309 @@ async function aiTurn() {
   if (!S.winner) await runAct({ k: 'end' });
 }
 
-/* ================= 联机 ================= */
-const rid = () => Array.from({ length: 14 }, () => 'abcdefghijklmnopqrstuvwxyz0123456789'[Math.floor(Math.random() * 36)]).join('');
-const net = { avail: false, room: null, es: null, peers: [], seat: -1, started: false, conn: false, startSent: null, chain: Promise.resolve(), pid: null };
-net.pid = (() => {   // 每个标签页一个身份，刷新不变，这样掉线回来还是原来的座位
-  try { let p = sessionStorage.getItem('luandou.pid'); if (!p) { p = rid(); sessionStorage.setItem('luandou.pid', p); } return p; } catch (e) { return rid(); }
-})();
-function nick() { return ($('#nick').value || '').trim().slice(0, 8) || '棋友' + net.pid.slice(0, 2); }
+/* ================= 40 秒回合烛 ================= */
+let deadline = 0;
+const candle = $('#turnClock');
+function stopClock() { deadline = 0; candle.hidden = true; }
+function setDeadline(value) { deadline = value; candle.hidden = false; }
+function renderClock() {
+  if (!S || !deadline || S.winner || lobbyEl.classList.contains('on')) { candle.hidden = true; return; }
+  candle.hidden = false;
+  const left = Math.max(0, deadline - Date.now());
+  const seconds = Math.ceil(left / 1000);
+  candle.style.setProperty('--wax', Math.min(1, left / 40000));
+  candle.classList.toggle('low', seconds <= 10);
+  candle.classList.toggle('out', seconds === 0);
+  $('#clockSide').textContent = S.turn === 'r' ? '红方' : '黑方';
+  $('#seconds').textContent = seconds + 's';
+  if (!left && cfg.mode === 'ai' && !S.busy && S.turn === me) submit({ k:'end' }, true);
+}
+setInterval(renderClock, 200);
+document.addEventListener('visibilitychange', renderClock);
+function timeUp() {
+  S.targeting = S.hover = S.sel = null; S.selMoves = [];
+  hand.drag = hand.sel = hand.hover = null; hand.carry = '';
+  boardWrap.classList.remove('drop');
+  cardsEl.textContent = ''; hand.els.clear(); syncHand(false);
+  const text = (S.turn === 'r' ? '红方' : '黑方') + '烛尽，跳过回合';
+  toast(text); logLine(text);
+}
+
+/* ================= 联机、观战与大厅 ================= */
+function rid() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2,'0')).join('');
+}
+const net = { avail: !!window.LUANDOU_SERVER, room: null, es: null, peers: [], seat: -1, started: false,
+  conn: false, startSent: null, chain: Promise.resolve(), pid: rid(), watch: false, waiting: false,
+  people: [], games: [], viewers: 0, id: '', mode: 'idle' };
+try {
+  net.pid = sessionStorage.getItem('luandou.pid') || net.pid;
+  sessionStorage.setItem('luandou.pid', net.pid);
+} catch {}
+const guestName = '棋友' + rid().slice(0, 3);
+const nick = () => $('#nick').value.trim() || guestName;
+const message = text => { $('#lobbyMsg').textContent = text; };
+function saveNick() {
+  $('#nick').value = nick();
+  try { localStorage.setItem('luandou.nick', nick()); } catch {}
+  if (net.conn) netSend({ t: 'profile', name: nick(), mode: net.mode });
+}
 function netSend(m) {
-  const room = net.room; if (!room) return;
-  const body = JSON.stringify(m);   // 当场定格。snap() 里手牌、牌库、气这些是活引用，排队等到真正发出去时局面可能已经往前走了，发过去就是一份对不上号的局面
-  net.chain = net.chain.then(() => fetch(`api/send?room=${room}&pid=${net.pid}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }).catch(() => {}));
+  const room = net.room || '', body = JSON.stringify(m);
+  const url = 'api/send?room=' + room + '&pid=' + net.pid;
+  const send = async () => {
+    try {
+      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type':'application/json' }, body });
+      return await r.json();
+    } catch { return { err: 'network' }; }
+  };
+  net.chain = net.chain.then(send, send);
+  return net.chain;
 }
-function netClose() {
-  if (net.room) netSend({ t: 'leave' });
-  if (net.es) { net.es.close(); net.es = null; }
-  net.room = null; net.startSent = null; net.peers = []; net.seat = -1; net.started = false; net.conn = false; renderNetTag();
-  try { sessionStorage.removeItem('luandou.room'); } catch (e) {}
+function connect() {
+  if (!net.avail) return;
+  net.es?.close();
+  net.conn = false;
+  const query = new URLSearchParams({ room: net.room || '', pid: net.pid, name: nick(),
+    watch: net.watch ? '1' : '0', mode: net.mode });
+  const es = net.es = new EventSource('api/events?' + query);
+  es.onerror = () => {
+    if (net.es !== es) return;
+    net.conn = false; $('#presence').textContent = '重连中'; renderNetTag();
+    if (net.started) renderPlates();
+  };
+  es.onmessage = e => { if (net.es === es) netRecv(JSON.parse(e.data)); };
 }
-function netOpen(room) {
-  netClose(); cfg.mode = 'net'; net.room = room; syncSeg();
-  try { sessionStorage.setItem('luandou.room', room); } catch (e) {}
-  const es = new EventSource(`api/events?room=${room}&pid=${net.pid}`); net.es = es;
-  es.onopen = () => { net.conn = true; netSend({ t: 'name', name: nick() }); renderNetTag(); };
-  es.onerror = () => { net.conn = false; renderNetTag(); };
-  es.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (_) { return; } if (net.es === es) netRecv(m); };
+function resetRoom() {
+  net.es?.close();
+  Object.assign(net, { room: null, es: null, startSent: null, conn: false, peers: [], started: false,
+    waiting: false, seat: -1, viewers: 0, watch: false });
+  document.body.classList.remove('watching');
+  try { sessionStorage.removeItem('luandou.room'); sessionStorage.removeItem('luandou.watch'); } catch {}
+}
+function netOpen(room, watch = false) {
+  resetRoom();
+  net.room = room; net.watch = watch; cfg.mode = 'net';
+  document.body.classList.toggle('watching', watch);
+  try { sessionStorage.setItem('luandou.room', room); sessionStorage.setItem('luandou.watch', watch ? '1' : '0'); } catch {}
+  showLobby(watch ? '正在进入观战席…' : '正在进入房间…');
+  connect();
 }
 function netRecv(m) {
   switch (m.t) {
-    case 'err':
-      if (net.es) { net.es.close(); net.es = null; } net.room = null;
-      try { sessionStorage.removeItem('luandou.room'); } catch (e) {}
-      showLobby(m.code === 'noroom' ? '没有这个房间，核对一下房间号。' : m.code === 'full' ? '这个房间已经有两个人了。' : '进不去，换个房间试试。');
+    case 'err': {
+      const text = { noroom:'房间不存在，请核对房间号。', full:'座位已满，可以选择观战。', closed:'本局已结束或尚未开始。', busy:'当前无法加入，请稍后重试。' };
+      resetRoom(); showLobby(text[m.code] || '连接失败，请重新进入。', true);
+      if (m.code !== 'busy' && m.code !== 'bad') connect();
       break;
-    case 'hello': net.seat = m.seat | 0; break;
-    case 'peers': {
-      const had = net.peers.length; net.peers = m.list || []; net.seat = m.seat | 0; renderNetTag(); lobbyWho();
-      if (S && cfg.mode === 'net') renderPlates();
-      if (net.started && had === 2 && net.peers.length < 2) toast('对手离开了房间');
-      maybeStart(m); break;
     }
-    case 'start': enqueue(() => { net.started = true; hideLobby(); loadState(m.state); logEl.textContent = ''; logLine('对局开始，红方先走。'); if (S.turn === me) toast('你执' + NAME[me].slice(0, 1) + '，先走'); else toast('你执' + NAME[me].slice(0, 1) + '，对手先走'); }); break;
-    case 'resume': enqueue(() => { if (S && cfg.mode === 'net' && net.started && S.gid === m.state.gid && S.n >= (m.state.n | 0)) return; net.started = true; hideLobby(); loadState(m.state, { deal: false }); logEl.textContent = ''; logLine('已接上之前的对局。'); }); break;
-    case 'act': enqueue(() => onRemoteAct(m)); break;
-    case 'sync': enqueue(() => onRemoteSync(m)); break;
-    case 'emote': if (S) showBubble(opp(me), EMO[m.i] || ''); break;
+    case 'hello':
+      net.conn = true; net.id = m.id; net.seat = m.seat;
+      if (!net.room) netSend({ t:'profile', name:nick(), mode:net.mode });
+      $('#presence').textContent = '● 在线'; renderNetTag();
+      if (net.room && !net.started) message(net.watch ? '正在同步棋局…' : '可以从在线棋友中邀请对手。');
+      break;
+    case 'roster': net.people = m.people; net.games = m.games; renderRoster(); break;
+    case 'invite': receiveInvite(m); break;
+    case 'waiting':
+      net.started = net.waiting = false; net.startSent = null; resetFx(); stopClock();
+      showLobby('对手已离开，可以邀请其他棋友。'); break;
+    case 'peers':
+      net.peers = m.list; net.seat = m.seat; net.viewers = m.viewers;
+      renderNetTag(); renderRoster();
+      $('#lobbyWho').textContent = m.list.length === 2 ? '双方已入座' : '等待棋友入座 · 1 / 2';
+      if (net.started && S) renderPlates();
+      if (!net.watch) maybeStart(m);
+      break;
+    case 'start': case 'resume': case 'sync': {
+      const es = net.es, deadline = Date.now() + m.remaining;
+      enqueue(() => {
+        if (net.es !== es || !net.room) return;
+        const fresh = m.t !== 'sync';
+        if (!fresh && (!net.started || S.gid !== m.gid || S.n > m.n)) return;
+        net.started = true; net.waiting = false;
+        setDeadline(deadline);
+        if (fresh || net.watch || JSON.stringify(m.state) !== JSON.stringify(snap())) {
+          loadState(m.state, { deal: m.t === 'start' && !net.watch });
+        }
+        if (fresh) {
+          hideLobby(); logEl.textContent = '';
+          logLine(net.watch ? '已入观战席，红方在下。' : m.t === 'start' ? '对局开始，红方先走。' : '已恢复棋局。');
+          toast(net.watch ? '观战中' : '你执' + (me === 'r' ? '红' : '黑'));
+        } else if (net.watch && m.info) {
+          const action = m.info.expired ? '烛尽，跳过回合' : { move:'走棋', cast:'打出技能牌', end:'结束回合' }[m.info.kind];
+          logLine((m.info.side === 'r' ? '红方' : '黑方') + ' · ' + action);
+        }
+        refreshUI(false); renderClock();
+        if (!net.watch && S.turn === me) afterLocal();
+      });
+      break;
+    }
+    case 'act': {
+      const es = net.es;
+      enqueue(async () => {
+        if (es !== net.es || net.watch || !net.started || S.gid !== m.gid || m.n !== S.n + 1) return;
+        net.waiting = true;
+        await perform(m.act, m.expired);
+        if (es !== net.es || S.gid !== m.gid) return;
+        S.n = m.n;
+        const result = await netSend({ t: 'sync', gid: S.gid, n: S.n, state: snap() });
+        if (result.err && es === net.es) connect();
+      });
+      break;
+    }
+    case 'emote': if (S && !net.watch) showBubble(opp(me), EMO[m.i]); break;
   }
 }
-// 房主（0 号座位，先进房间的人）在两人到齐、房间还没有对局时负责发牌开局
 function maybeStart(m) {
   if (net.seat !== 0 || m.hasState) return;
-  if ((m.list || []).filter(p => p.online).length < 2) { net.startSent = null; return; }
-  // 只对已发送的开局请求去重。页面刚打开时也应立即开局。
+  if (m.list.filter(p => p.online).length < 2) { net.startSent = null; return; }
   const now = performance.now();
   if (net.startSent !== null && now - net.startSent < 3000) return;
   net.startSent = now;
-  const [a, b] = m.list;
-  netSend({ t: 'start', state: initialSnapshot(newSeed(), { r: { seat: 0, name: a.name }, b: { seat: 1, name: b.name } }) });
-}
-async function onRemoteAct(m) {
-  if (!S || cfg.mode !== 'net' || m.gid !== S.gid || m.n !== S.n + 1 || !m.act) return;   // 对不上号的不演，等后面的局面同步来纠正
-  await perform(m.act); S.n = m.n;
-  netSend({ t: 'sync', gid: S.gid, n: S.n, auth: false, state: snap() });
-}
-function onRemoteSync(m) {
-  if (!S || cfg.mode !== 'net' || !m.state || m.gid !== S.gid || m.n < S.n) return;
-  if (JSON.stringify(m.state) !== JSON.stringify(snap())) { loadState(m.state, { deal: false }); logLine('局面已和对手对齐。'); }
+  const [a,b] = m.list;
+  netSend({ t:'start', state:initialSnapshot(newSeed(), { r:{seat:0,name:a.name}, b:{seat:1,name:b.name} }) })
+    .then(r => { if (r.err && net.room && !net.started) { net.startSent = null; connect(); } });
 }
 function rematch() {
-  if (cfg.mode !== 'net') { newLocalGame(); return; }
-  if (!S || net.peers.length < 2) { toast('对手不在房间里'); return; }
-  netSend({ t: 'start', state: initialSnapshot(newSeed(), { r: S.players.b, b: S.players.r }) });   // 互换先后手
+  if (net.watch) return;
+  if (cfg.mode !== 'net') return newLocalGame();
+  if (!S || net.peers.filter(p => p.online).length !== 2) return toast('对手不在房间里');
+  netSend({ t:'start', rematch:S.gid, state:initialSnapshot(newSeed(), { r:S.players.b, b:S.players.r }) });
 }
 function renderNetTag() {
   const el = $('#netTag');
-  if (cfg.mode !== 'net' || !net.room) { el.textContent = ''; return; }
-  const other = net.peers.find((p, i) => i !== net.seat);
-  el.textContent = `房间 ${net.room} · ` + (!net.conn ? '连接断了，重连中' : other ? (other.name || '对手') + (other.online ? ' 在线' : ' 掉线了') : '等同学进来');
+  if (!net.room) { el.textContent = ''; return; }
+  const other = net.peers[1 - net.seat];
+  const status = !net.conn ? '重连中' : net.watch ? '观战中' : other && !other.online ? '对手掉线' : '对战中';
+  el.textContent = net.room + ' · ' + status + ' · ' + net.viewers + ' 人观战';
   el.classList.toggle('bad', !net.conn || (!!other && !other.online));
 }
-function showLobby(msg) {
-  const inRoom = !!net.room;
-  $('#lobbyForm').hidden = inRoom || !net.avail; $('#lobbyRoom').hidden = !inRoom;
-  $('#lobbyMsg').textContent = msg || (net.avail ? (inRoom ? '把房间号或链接发给同学，他一进来就自动开打。' : '开一个房间，或者输入同学给你的房间号。') : '这个页面现在不是从游戏服务器打开的，所以只能打电脑。联机要先在电脑上运行 node server.js，再用它给的网址打开。');
-  if (inRoom) { $('#roomNo').textContent = net.room; $('#roomLink').value = location.origin + location.pathname + '?room=' + net.room; lobbyWho(); }
-  lobbyEl.classList.add('on');
+function setTab(games) {
+  $('#games').hidden = !games; $('#people').hidden = games;
+  $('#gamesTab').classList.toggle('selected', games);
+  $('#peopleTab').classList.toggle('selected', !games);
 }
-function hideLobby() { lobbyEl.classList.remove('on'); }
-function lobbyWho() { $('#lobbyWho').textContent = net.peers.length >= 2 ? '人到齐了，马上开打。' : '等同学进来…（1/2）'; }
-function saveNick() { try { localStorage.setItem('luandou.nick', $('#nick').value.trim()); } catch (e) {} }
-$('#bCreate').addEventListener('click', async () => {
-  saveNick();
-  try { const r = await fetch('api/create', { method: 'POST' }), j = await r.json(); if (!j.room) throw 0; netOpen(j.room); showLobby(); }
-  catch (e) { showLobby('开房间失败，服务器没有回应。'); }
-});
-$('#bJoin').addEventListener('click', () => {
-  const code = $('#roomCode').value.trim();
-  if (!/^\d{4}$/.test(code)) { showLobby('房间号是 4 位数字。'); return; }
-  saveNick(); netOpen(code); showLobby('正在进房间…');
-});
-$('#roomCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('#bJoin').click(); });
-$('#bCopy').addEventListener('click', e => {
-  const link = $('#roomLink'), btn = e.currentTarget, done = () => { btn.textContent = '已复制'; setTimeout(() => { btn.textContent = '复制邀请链接'; }, 1600); };
-  link.select();
-  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link.value).then(done, () => { btn.textContent = '已选中，按 Ctrl/⌘+C 复制'; });
-  else btn.textContent = '已选中，按 Ctrl/⌘+C 复制';
-});
-$('#bLobbyClose').addEventListener('click', () => { hideLobby(); if (cfg.mode === 'net' || !S) { netClose(); newLocalGame(); } });
+function renderRoster() {
+  const people = $('#people'), games = $('#games');
+  people.replaceChildren(); games.replaceChildren();
+  $('#peopleTab span').textContent = net.people.length;
+  $('#gamesTab span').textContent = net.games.length;
+  function row(el, avatar, name, status, label, onclick) {
+    const item = document.createElement('div');
+    item.className = 'hallItem';
+    item.innerHTML = '<i></i><span></span><small></small>';
+    item.children[0].textContent = avatar; item.children[1].textContent = name; item.children[2].textContent = status;
+    if (label) {
+      const b = document.createElement('button'); b.className = 'btn strong'; b.textContent = label;
+      b.onclick = () => onclick(b); item.append(b);
+    }
+    el.append(item);
+  }
+  const status = { idle:'空闲', ai:'练习中', watch:'观战中', wait:'等候中', play:'对局中' };
+  for (const p of net.people) {
+    const self = p.id === net.id;
+    const invite = !self && p.status === 'idle' && !!net.room && net.seat === 0 && net.peers.length === 1;
+    row(people, Array.from(p.name)[0], p.name + (self ? '（你）' : ''), status[p.status], invite ? '邀请对战' : '', async b => {
+      b.disabled = true;
+      const result = await netSend({ t:'invite', to:p.id });
+      message(result.err ? '棋友暂时忙碌，请稍后再试。' : '已邀请 ' + p.name + '，等待应战。');
+      setTimeout(() => { b.disabled = false; }, 2000);
+    });
+  }
+  for (const g of net.games) {
+    row(games, '局', g.names.join(' 对 ') + ' · ' + g.room, g.over ? '已结束' : g.count + ' 人围观',
+      net.room ? '' : '观战', () => join(g.room, true));
+  }
+  for (const el of [people, games]) if (!el.children.length) {
+    const hint = document.createElement('p'); hint.className = 'empty';
+    hint.textContent = !net.avail ? '当前为单机版。用游戏服务器打开，即可邀请好友或旁观对局。'
+      : el === people ? '正在连接棋馆…' : '暂时没有公开对局。两人入座后，棋局会出现在这里。';
+    el.append(hint);
+  }
+}
+let invitation, inviteTimer;
+function dismissInvite() {
+  clearTimeout(inviteTimer); invitation = null; $('#inviteBox').hidden = true;
+}
+function receiveInvite(m) {
+  if (net.room || net.mode !== 'idle') return;
+  dismissInvite(); invitation = m;
+  $('#inviteText').textContent = m.name + ' 邀你到 ' + m.room + ' 房对战';
+  $('#inviteBox').hidden = false; sfx.pop();
+  inviteTimer = setTimeout(dismissInvite, 30000);
+}
+function showLobby(msg, online = false) {
+  const inRoom = !!net.room;
+  stopClock(); dismissInvite(); setTab(false);
+  lobbyEl.classList.add('on');
+  $('#shaker').inert = true;
+  $('#modeSelect').hidden = inRoom; $('#lobbyRoom').hidden = !inRoom;
+  $('#lobbyForm').hidden = inRoom || !online || !net.avail;
+  $('#nick').disabled = inRoom;
+  $('#mNet').classList.toggle('on', online);
+  $('#gamesTab').hidden = inRoom;
+  if (inRoom) {
+    $('#roomNo').textContent = net.room;
+    $('#roomLink').value = location.origin + location.pathname + '?room=' + net.room;
+    $('#lobbyWho').textContent = '等待棋友入座 · 1 / 2';
+  }
+  message(msg || (online ? '开房后可直接邀请空闲棋友，也能输入房间号加入。' : '选择对手，或在观战区找一局好棋。'));
+  renderRoster();
+}
+function hideLobby() {
+  dismissInvite();
+  lobbyEl.classList.remove('on'); $('#shaker').inert = false;
+  layout();
+}
+async function returnHome() {
+  if (net.room) await netSend({ t:'leave' });
+  resetRoom(); resetFx(); net.mode = 'idle'; cfg.mode = 'ai';
+  S = null; $('#roomCode').value = '';
+  if (net.avail) history.replaceState(null, '', location.pathname);
+  showLobby(); connect();
+}
+function join(code, watch = false) {
+  if (!/^\d{4}$/.test(code)) return message('请输入 4 位房间号。');
+  saveNick(); netOpen(code, watch);
+}
+$('#peopleTab').onclick = () => setTab(false);
+$('#gamesTab').onclick = () => setTab(true);
+$('#nick').onchange = saveNick;
+$('#accept').onclick = () => { if (invitation) join(invitation.room); };
+$('#decline').onclick = dismissInvite;
+$('#bCreate').onclick = async e => {
+  const btn = e.currentTarget;
+  btn.disabled = true; saveNick();
+  try {
+    const r = await fetch('api/create', { method:'POST' }), j = await r.json();
+    if (!j.room) throw Error();
+    if (!net.room && net.mode === 'idle') netOpen(j.room);
+  } catch { message('开房失败，请稍后重试。'); }
+  finally { btn.disabled = false; }
+};
+$('#bJoin').onclick = () => join($('#roomCode').value.trim());
+$('#bWatch').onclick = () => join($('#roomCode').value.trim(), true);
+$('#roomCode').onkeydown = e => { if (e.key === 'Enter') $('#bJoin').click(); };
+$('#bCopy').onclick = async () => {
+  const link = $('#roomLink'); link.select();
+  try { await navigator.clipboard.writeText(link.value); message('已复制邀请链接。'); }
+  catch { message('已选中链接，请长按复制，或按 Ctrl / ⌘ + C。'); }
+};
+$('#bLobbyClose').onclick = returnHome;
+$('#mAi').onclick = () => { net.mode = 'ai'; saveNick(); hideLobby(); newLocalGame(); };
+$('#mNet').onclick = () => {
+  if (!net.avail) return message('请打开好友发来的联机网址，或下载源码运行 node server.js。');
+  showLobby('', true); $('#roomCode').focus();
+};
+let quitUntil = 0;
+$('#home').onclick = e => {
+  if (net.room && !net.watch && net.started && !S.winner && Date.now() > quitUntil) {
+    quitUntil = Date.now() + 3000; e.currentTarget.textContent = '确认离开？';
+    setTimeout(() => { $('#home').textContent = '大厅'; }, 3000); return;
+  }
+  quitUntil = 0; $('#home').textContent = '大厅'; returnHome();
+};
 
 /* ================= 界面 ================= */
 const EMO = ['就这？', '承让承让', '妙啊', '等等，我想想', '快点吧', '打得不错'];
@@ -2586,8 +2874,10 @@ function badgesHTML(side) {
 function renderPlates() {
   const o = opp(me), myTurn = S.turn === me && !S.winner, can = canAct();
   plateOp.className = 'plate op ' + o + (S.turn === o && !S.winner ? ' turn' : '');
-  plateOp.innerHTML = `<span class="sealK">${CH[o].K}</span><span class="who">${esc(pname(o))}</span><span class="gems">${gemsHTML(o)}</span><span class="mana">${S.mana[o]}/${S.maxMana[o]}</span>${badgesHTML(o)}<span class="sp"></span><span class="mini">${'<i></i>'.repeat(S.hand[o].length)}</span><span class="cnt">牌库 ${S.deck[o].length}</span>`;
+  const publicPlate = side => `<span class="sealK">${CH[side].K}</span><span class="who">${esc(pname(side))}</span><span class="gems">${gemsHTML(side)}</span><span class="mana">${S.mana[side]}/${S.maxMana[side]}</span>${badgesHTML(side)}<span class="sp"></span><span class="mini">${'<i></i>'.repeat(S.hand[side].length)}</span><span class="cnt">牌库 ${S.deck[side].length}</span>`;
+  plateOp.innerHTML = publicPlate(o);
   plateMe.className = 'plate me ' + me + (myTurn ? ' turn' : '');
+  if (net.watch) { plateMe.innerHTML = publicPlate(me); return; }
   plateMe.innerHTML = `<span class="sealK">${CH[me].K}</span><span class="who">${esc(pname(me))}</span><span class="gems">${gemsHTML(me)}</span><span class="mana">${S.mana[me]}/${S.maxMana[me]}</span>${badgesHTML(me)}<span class="sp"></span><span class="cnt nar">库 ${S.deck[me].length}</span><button type="button" class="emoBtn" id="bEmo" aria-label="喊话">嘲</button><button type="button" id="bEnd" class="endBtn${can ? ' can' : ''}${can && S.movesLeft <= 0 ? ' pulse' : ''}"${can ? '' : ' disabled'}>${S.winner ? '已结束' : myTurn ? '结束回合' : '对手回合'}</button>`;
   pileEl.innerHTML = `<span><b>${S.deck[me].length}</b>牌库</span>`;
 }
@@ -2596,6 +2886,10 @@ plateMe.addEventListener('click', e => {
   else if (e.target.closest('#bEmo')) emoMenu.classList.toggle('on');
 });
 function showIntroDesc() {
+  if (net.watch) {
+    descEl.innerHTML = '<b>观战席</b><div>红方在下，黑方在上。蜡烛燃尽自动换手。这里只显示双方手牌数量。</div>';
+    return;
+  }
   descEl.innerHTML = '<b>怎么玩</b><div>点自己的棋子再点落点走棋，每回合走一步；吃掉对方将帅就赢。每回合气珠加一颗并回满、抽一张牌。手牌在底下，出牌靠拖：不用选目标的牌，拖出手牌松手就放；要选目标的牌，拖出去会变成瞄准箭头，指到目标上松手。拖回手牌就是取消。出牌不占走棋步数，忙完点"结束回合"。</div><div class="lore">将帅有天命护体，技能杀不死，只能走棋去吃。手牌最多 8 张，再抽就烧掉。一共 38 种牌，牌库 53 张。</div>';
 }
 function showDesc(sk) {
@@ -2621,9 +2915,7 @@ function refreshUI(deal = true) {
   if (!S) return;
   renderPlates(); syncHand(deal); setHint(); renderNetTag();
 }
-function syncSeg() {
-  $('#mAi').classList.toggle('on', cfg.mode === 'ai'); $('#mNet').classList.toggle('on', cfg.mode === 'net');
-}
+
 function cancelTarget() { if (S && S.targeting) { S.targeting = null; refreshUI(); } }
 function onCell(r, c) {
   if (!canAct()) return;
@@ -2659,22 +2951,14 @@ hintX.addEventListener('click', cancelTarget);
 let newArm = 0;
 $('#bNew').addEventListener('click', e => {
   const btn = e.currentTarget;
+  if (net.watch) return;
   if (cfg.mode !== 'net') { newLocalGame(); return; }
   if (!net.started) { showLobby(); return; }
   if (S.winner || performance.now() < newArm) { newArm = 0; btn.textContent = '新开一局'; rematch(); }
   else { newArm = performance.now() + 3000; btn.textContent = '再点一次确认'; setTimeout(() => { btn.textContent = '新开一局'; }, 3000); }
 });
 $('#bAgain').addEventListener('click', rematch);
-let quitArm = 0;
-$('#mAi').addEventListener('click', e => {
-  const btn = e.currentTarget;
-  // 联机打到一半，点一下不退，免得手滑把同学晾在房间里
-  if (cfg.mode === 'net' && net.started && S && !S.winner && performance.now() > quitArm) {
-    quitArm = performance.now() + 3000; btn.textContent = '再点一次退出联机'; setTimeout(() => { btn.textContent = '打电脑'; }, 3000); return;
-  }
-  quitArm = 0; btn.textContent = '打电脑'; hideLobby(); netClose(); newLocalGame();
-});
-$('#mNet').addEventListener('click', () => showLobby());
+
 $('#bSound').addEventListener('click', e => { opt.sound = !opt.sound; e.currentTarget.textContent = '音效 ' + (opt.sound ? '开' : '关'); if (opt.sound) sfx.select(); });
 $('#bShake').addEventListener('click', e => { opt.shake = !opt.shake; e.currentTarget.textContent = '震屏 ' + (opt.shake ? '开' : '关'); });
 
@@ -2685,7 +2969,7 @@ function layout() {
   ui.cw = ui.wide ? 124 : Math.max(72, Math.min(112, Math.floor((vw - 20) / 3.4)));
   const ch = ui.cw * CARD_R;
   document.documentElement.style.setProperty('--cw', ui.cw + 'px');
-  const reserve = ui.wide ? 122 : Math.round(ch * .78);
+  const reserve = net.watch ? 12 : ui.wide ? 122 : Math.round(ch * .78);
   const availH = Math.max(250, vh - topEl.offsetHeight - 14 - 96 - reserve), availW = ui.wide ? mainEl.clientWidth - 300 : mainEl.clientWidth;
   const w = Math.max(240, Math.min(availW, availH * W / H, 640));
   boardCol.style.width = w + 'px';
@@ -2700,24 +2984,32 @@ if (window.ResizeObserver) new ResizeObserver(measure).observe(shaker);
 /* ================= 开局与启动 ================= */
 function newLocalGame() {
   cfg.mode = 'ai'; resetFx();
-  enqueue(() => { loadState(initialSnapshot(newSeed(), { r: { name: '你' }, b: { name: '电脑' } })); logEl.textContent = ''; logLine('开局，你执红先走。'); });
+  enqueue(() => {
+    setDeadline(Date.now() + 40000);
+    loadState(initialSnapshot(newSeed(), { r:{ name:'你' }, b:{ name:'电脑' } }));
+    logEl.textContent = ''; logLine('开局，你执红先走。'); renderClock(); layout();
+  });
 }
-function start(d) {
+function start() {
   layout();
-  try { $('#nick').value = localStorage.getItem('luandou.nick') || ''; } catch (e) {}
-  if (d && d.v === 2 && d.state && Array.isArray(d.state.pieces) && !d.state.winner) {
-    try { cfg.mode = 'ai'; loadState(d.state, { deal: false }); logLine('接着刚才那局。'); if (S.turn !== me) aiTurn(); layout(); return; } catch (e) {}
+  try { $('#nick').value = localStorage.getItem('luandou.nick') || ''; } catch {}
+  $('#nick').value = nick();
+  if (!net.avail) {
+    $('#presence').textContent = '单机版';
+    showLobby('选择打电脑，立即开始一局。'); return;
   }
-  newLocalGame(); layout();
-  // 从游戏服务器打开时才有联机；带 ?room= 的邀请链接直接进房间
-  net.avail = !!window.LUANDOU_SERVER;
-  if (net.avail) {
-    let saved = null; try { saved = sessionStorage.getItem('luandou.room'); } catch (e) {}
-    const code = new URLSearchParams(location.search).get('room');
-    const okc = !!code && /^\d{4}$/.test(code);
-    if (saved && /^\d{4}$/.test(saved) && (!okc || saved === code)) { netOpen(saved); showLobby('正在回到房间…'); }      // 刷新页面：回原来的房间
-    else if (okc) { $('#roomCode').value = code; $('#lobbyForm').classList.add('invite'); $('#bJoin').className = 'go'; showLobby(`同学邀请你进 ${code} 号房间。起个名号，点"加入"。`); }
-  }
+  const code = new URLSearchParams(location.search).get('room');
+  let saved, watch;
+  try {
+    saved = sessionStorage.getItem('luandou.room');
+    watch = sessionStorage.getItem('luandou.watch') === '1';
+  } catch {}
+  if (/^\d{4}$/.test(saved) && (!code || code === saved)) return netOpen(saved, watch);
+  if (/^\d{4}$/.test(code)) {
+    $('#roomCode').value = code;
+    showLobby('收到 ' + code + ' 房间的邀请，点「加入」开始对战。', true);
+  } else showLobby();
+  connect();
 }
 
 // 书法字体到了以后，重画棋子、河界和牌面
@@ -2734,10 +3026,7 @@ if (document.fonts && document.fonts.load) {
   }).catch(() => {});
 }
 
-const hot = window.claude && window.claude.hot;
-if (hot && hot.snapshot) hot.snapshot(() => (S && cfg.mode === 'ai' ? { v: 2, state: snap() } : {}));
-if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
-
+start();
 // 调试口
 window.__qi = { get S() { return S; }, get B() { return B; }, get me() { return me; }, SKILLS, SK, net, cfg, snap, submit };
 })();
