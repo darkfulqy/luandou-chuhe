@@ -2440,7 +2440,7 @@ async function aiTurn() {
 
 /* ================= 联机 ================= */
 const rid = () => Array.from({ length: 14 }, () => 'abcdefghijklmnopqrstuvwxyz0123456789'[Math.floor(Math.random() * 36)]).join('');
-const net = { avail: false, room: null, es: null, peers: [], seat: -1, started: false, conn: false, startSent: 0, chain: Promise.resolve(), pid: null };
+const net = { avail: false, room: null, es: null, peers: [], seat: -1, started: false, conn: false, startSent: null, chain: Promise.resolve(), pid: null };
 net.pid = (() => {   // 每个标签页一个身份，刷新不变，这样掉线回来还是原来的座位
   try { let p = sessionStorage.getItem('luandou.pid'); if (!p) { p = rid(); sessionStorage.setItem('luandou.pid', p); } return p; } catch (e) { return rid(); }
 })();
@@ -2453,7 +2453,7 @@ function netSend(m) {
 function netClose() {
   if (net.room) netSend({ t: 'leave' });
   if (net.es) { net.es.close(); net.es = null; }
-  net.room = null; net.peers = []; net.seat = -1; net.started = false; net.conn = false; renderNetTag();
+  net.room = null; net.startSent = null; net.peers = []; net.seat = -1; net.started = false; net.conn = false; renderNetTag();
   try { sessionStorage.removeItem('luandou.room'); } catch (e) {}
 }
 function netOpen(room) {
@@ -2487,8 +2487,12 @@ function netRecv(m) {
 }
 // 房主（0 号座位，先进房间的人）在两人到齐、房间还没有对局时负责发牌开局
 function maybeStart(m) {
-  if (net.seat !== 0 || m.hasState || (m.list || []).filter(p => p.online).length < 2) return;
-  const now = performance.now(); if (now - net.startSent < 3000) return; net.startSent = now;
+  if (net.seat !== 0 || m.hasState) return;
+  if ((m.list || []).filter(p => p.online).length < 2) { net.startSent = null; return; }
+  // 只对已发送的开局请求去重。页面刚打开时也应立即开局。
+  const now = performance.now();
+  if (net.startSent !== null && now - net.startSent < 3000) return;
+  net.startSent = now;
   const [a, b] = m.list;
   netSend({ t: 'start', state: initialSnapshot(newSeed(), { r: { seat: 0, name: a.name }, b: { seat: 1, name: b.name } }) });
 }
