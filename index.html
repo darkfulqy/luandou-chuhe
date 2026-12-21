@@ -344,6 +344,13 @@ body.narrow .plate{gap:5px}
 @media(max-width:400px){#landInfo:not(:empty){order:5;width:100%}.mapbar strong{margin-right:auto}}
 
 
+#danceBar{--accent:#dfaeff;position:absolute;z-index:50;top:6px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:9px;width:max-content;max-width:99%;padding:6px 8px 8px 13px;border-radius:10px;border:1px solid #88639d;background:#190e20f5;box-shadow:0 5px 20px #0008;color:#ffde9d;font:18px var(--disp);white-space:nowrap;overflow:hidden}
+#danceBar::after{content:"";position:absolute;bottom:0;left:0;width:var(--progress,0%);height:3px;background:var(--accent)}
+#danceBar strong{font:600 13px var(--body);font-variant-numeric:tabular-nums;color:#fcf1ff}
+#danceBar b{color:var(--accent);font-weight:400}
+#danceSkip{border:1px solid #9a779a;border-radius:6px;background:#38263c;padding:5px 8px;cursor:pointer;font:12px var(--body);color:#ffe6c4}
+@media(max-width:500px){#danceBar{font-size:15px;gap:6px;padding:4px 5px 6px}#danceBar strong{font-size:11px}#danceSkip{padding:4px;font-size:11px}}
+@media(max-width:360px){#danceBar span{display:none}}
 </style>
 <link rel="stylesheet" href="builder.css">
 </head>
@@ -383,6 +390,10 @@ body.narrow .plate{gap:5px}
       <div class="boardWrap">
         <canvas id="model" aria-hidden="true"></canvas>
         <canvas id="cv" aria-label="象棋棋盘"></canvas>
+        <div id="danceBar" hidden>
+          <span>群魔乱舞</span><strong id="danceStep"></strong><b id="danceLabel"></b>
+          <button type="button" id="danceSkip">跳过动画</button>
+        </div>
         <div id="hint"><span id="hintTxt"></span><button type="button" class="x" id="hintX">取消</button></div>
         <div id="over"><div class="ttl" id="overTtl"></div><div class="sub2" id="overSub"></div><button type="button" class="go" id="bAgain">再来一局</button></div>
       </div>
@@ -530,8 +541,9 @@ const newSeed = () => ((Math.random() * 0x7fffffff) | 0) || 1;
 // 换局时所有还在等的动画立刻以 EPOCH 作废，演到一半的技能直接收场
 const EPOCH = Symbol('epoch');
 let epoch = 0;
+let instantSkill = false;
 const pendingSleeps = new Set();
-const sleep = ms => new Promise((res, rej) => {
+const sleep = ms => instantSkill ? Promise.resolve() : new Promise((res, rej) => {
   const w = { rej }; w.t = setTimeout(() => { pendingSleeps.delete(w); res(); }, ms); pendingSleeps.add(w);
 });
 window.addEventListener('unhandledrejection', e => { if (e.reason === EPOCH) e.preventDefault(); });
@@ -553,7 +565,7 @@ const cfg = { mode: 'ai' };
 /* ================= 音效：全部用 WebAudio 现场合成 ================= */
 const A = { ctx: null, out: null, nb: null, unlocked: false };
 function actx() {
-  if (!opt.sound || !A.unlocked) return null;
+  if (instantSkill || !opt.sound || !A.unlocked) return null;
   try {
     if (!A.ctx) {
       const C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
@@ -945,6 +957,7 @@ const tweens = [], parts = [], fxs = [], ghosts = [];
 let clock = 0;
 
 function tween(o, props, dur, ease = easeOut) {
+  if (instantSkill) { Object.assign(o,props); return Promise.resolve(); }
   return new Promise((res, rej) => {
     const from = {}; for (const k in props) from[k] = o[k];
     tweens.push({ o, from, props, dur, t: 0, ease, res, rej });
@@ -958,15 +971,26 @@ function updTweens(dt) {
     if (k >= 1) { tweens.splice(i, 1); w.res(); }
   }
 }
-function shake(n) { if (opt.shake) view.shake = Math.max(view.shake, n); }
-function kick(z) { if (opt.shake) view.zoom = 1 + z; }
-function hitstop(s) { view.freeze = Math.max(view.freeze, s); }
+function shake(n) {
+  if (instantSkill) return;
+  if (opt.shake) view.shake = Math.max(view.shake, n);
+}
+function kick(z) {
+  if (instantSkill) return;
+  if (opt.shake) view.zoom = 1 + z;
+}
+function hitstop(s) {
+  if (instantSkill) return;
+  view.freeze = Math.max(view.freeze, s);
+}
 function flash(col = '#fff', a = .6, ms = 200) {
+  if (instantSkill) return;
   const k = (opt.shake && !opt.reduce) ? 1 : .25;
   flashEl.style.background = col;
   if (flashEl.animate) flashEl.animate([{ opacity: a * k }, { opacity: 0 }], { duration: ms, easing: 'ease-out' });
 }
 function setTint(col, a) {
+  if (instantSkill) return;
   if (!col) { tintEl.style.opacity = 0; return; }
   tintEl.style.background = col; tintEl.style.opacity = a;
 }
@@ -983,6 +1007,7 @@ function updShake(dt) {
 
 // 粒子：shape = c 圆 / r 碎片 / s 火花线 / leaf 叶片 / t 文字 / ring 冲击环
 function P(o) {
+  if (instantSkill) return;
   if (parts.length > 2600) return;
   parts.push({ x: 0, y: 0, vx: 0, vy: 0, g: 0, drag: 0, life: 1, t: -(o.delay || 0), size: 4, end: 0, color: '#fff', shape: 'c', rot: 0, vr: 0, add: true, ...o });
 }
@@ -1022,6 +1047,7 @@ function drawParts(c) {
   c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
 }
 function burst(x, y, o = {}) {
+  if (instantSkill) return;
   const n = o.n || 20, spd = o.spd || [60, 300], life = o.life || [.4, .8], size = o.size || [2, 5];
   for (let i = 0; i < n; i++) {
     const a = rand(0, TAU), v = rand(spd[0], spd[1]);
@@ -1032,6 +1058,7 @@ function ring(x, y, color, r2, life = .4, lw = 4) { P({ x, y, shape: 'ring', siz
 function floatText(x, y, text, color = '#fff', size = 30) { P({ x, y, vy: -46, life: 1.4, size, end: 1, color, shape: 't', text, add: false, fade: 'late' }); }
 function bigChar(x, y, text, color) { P({ x, y, vy: -60, life: 1.1, size: 60, end: 4.5, color, shape: 't', text }); }
 function smoke(x, y, cols = ['#6a4a8a', '#2a1a3a', '#9a7ac0'], n = 26) {
+  if (instantSkill) return;
   for (let i = 0; i < n; i++) {
     const a = rand(0, TAU), v = rand(20, 140);
     P({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, drag: 2, life: rand(.5, 1), size: rand(8, 20), end: 1.8, color: pick(cols), add: false, alpha: .6 });
@@ -1040,7 +1067,11 @@ function smoke(x, y, cols = ['#6a4a8a', '#2a1a3a', '#9a7ac0'], n = 26) {
 const dust = (x, y, n = 12) => smoke(x, y, ['#c8b28a', '#8a7454', '#e0d0b0'], n);
 
 // 自绘特效：{delay, life, draw(ctx,t), upd(t,dt), end(), under}；under 的画在棋子下面
-function addFx(o) { const f = { t: -(o.delay || 0), life: 1, under: false, ...o }; fxs.push(f); return f; }
+function addFx(o) {
+  if (instantSkill) return;
+  const f = { t: -(o.delay || 0), life: 1, under: false, ...o };
+  fxs.push(f); return f;
+}
 function updFx(dt) {
   for (let i = fxs.length - 1; i >= 0; i--) {
     const f = fxs[i]; f.t += dt;
@@ -1048,7 +1079,10 @@ function updFx(dt) {
     if (f.t >= f.life) { fxs.splice(i, 1); if (f.end) f.end(); }
   }
 }
-function ghost(p, o) { ghosts.push({ side: p.side, type: p.type, x: p.x, y: p.y, vx: 0, vy: 0, g: 0, rot: 0, vr: 0, t: 0, life: 1, clip: 0, ...o }); }
+function ghost(p, o) {
+  if (instantSkill) return;
+  ghosts.push({ side: p.side, type: p.type, x: p.x, y: p.y, vx: 0, vy: 0, g: 0, rot: 0, vr: 0, t: 0, life: 1, clip: 0, ...o });
+}
 function updGhosts(dt) {
   for (let i = ghosts.length - 1; i >= 0; i--) {
     const q = ghosts[i]; q.t += dt; q.vy += q.g * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.rot += q.vr * dt;
@@ -1075,6 +1109,7 @@ function measure() {
 const bounds = () => ({ x0: -geo.ox / geo.sc, y0: -geo.oy / geo.sc, x1: (geo.w - geo.ox) / geo.sc, y1: (geo.h - geo.oy) / geo.sc });
 
 function killFx(p, kind = 'shatter', o = {}) {
+  if (instantSkill) return;
   const x = p.x, y = p.y;
   const col = p.side === 'r' ? ['#ff5a4a', '#ffb347', '#ffe2a6', '#c8201c'] : ['#9fc4e6', '#e8f1ff', '#5d6b7a', '#232a33'];
   switch (kind) {
@@ -1545,7 +1580,7 @@ function drawBoard() {
   const f=lens();
   if (!camera.flat) drawHints(f);
   const under=fxs.some(t=>t.under && t.t>=0);
-  const still=!S.busy && !under && !net.feedback && !tweens.length && !view.rot && view.zoom===1;
+  const still=(!S.busy || dance) && !under && !net.feedback && !tweens.length && !view.rot && view.zoom===1;
   if (still && idleBoard && idleBoard.board===S && idleBoard.n===S.n &&
       idleBoard.sel===S.sel && idleBoard.tilt===f.tilt && idleBoard.scale===f.scale &&
       idleBoard.image===boardImg && idleBoard.land===S.terrain) {
@@ -1902,6 +1937,88 @@ async function fizzle(sk, side) {       // 对牛弹琴生效：这张牌白打
 const bestFoe = s => { const t = best(targets(s), p => VAL[p.type] + rand(0, 5)); return t ? [{ r: t.r, c: t.c }] : null; };
 
 // 每张牌：cost 费用，glyph 牌面大字，run 是效果；run 里凡是影响规则的随机一律用 lshuffle / lpick
+// Reuse each card's rule code and seeded randomness. Only the cosmetic waits,
+// particles and audio are replaced. Never await a frame to resolve a combo.
+const danceBar = $('#danceBar'), danceLabel=$('#danceLabel'), danceStep=$('#danceStep');
+let dance=null;
+function finishDanceAnimation() {
+  if (!dance) return;
+  dance.fast=true;
+  dance.resume?.();
+}
+$('#danceSkip').onclick=finishDanceAnimation;
+document.addEventListener('visibilitychange',()=>{if (document.hidden) finishDanceAnimation();});
+function dancePause(batch,ms) {
+  if(batch.fast || ms<=0 || document.hidden) return Promise.resolve();
+  return new Promise(resolve=>{
+    const timer=setTimeout(done,ms);
+    function done() { clearTimeout(timer); batch.resume=null; resolve(); }
+    batch.resume=done;
+  });
+}
+async function resolveDanceCard(batch,sk,who,picks) {
+  // Rule-only substeps normally complete within the current microtask turn.
+  // A lost promise must not block the serial action queue or survive a reset.
+  let timer;
+  const interrupted=new Promise((_,reject)=>{
+    batch.cancel=()=>reject(EPOCH);
+    timer=setTimeout(()=>reject(new Error('连招结算超时 '+sk.id)),2000);
+  });
+  instantSkill=true;
+  try {
+    await Promise.race([sk.run(who,picks),interrupted]);
+  } finally {
+    clearTimeout(timer);
+    batch.cancel=null;
+    instantSkill=false;
+  }
+}
+async function runDance(side) {
+  const n=6+Math.floor(lrand()*5);
+  const alreadySynced=cfg.mode==='net' && net.settled?.gid===S.gid && net.settled.n>S.n;
+  const batch=dance={epoch,fast:document.hidden||opt.reduce||alreadySynced,start:performance.now()};
+  let done=0;
+  try {
+    if(!batch.fast) {
+      danceBar.hidden=false;
+      sfx.rumble();
+    }
+    for(let i=0;i<n && !S.winner;i++) {
+      if(batch.epoch!==epoch) throw EPOCH;
+      const who=lrand()<.7?side:opp(side);
+      const pool=SKILLS.filter(k=>!k.tok && !k.secret && k.id!=='qmlw' && k.id!=='dsxp' && (!k.can || k.can(who)));
+      const sk=lpick(pool), picks=randPicks(sk,who);
+      if(!picks) continue;
+      logSkill(who,sk.id,'乱舞第 '+(i+1)+' 张');
+      await resolveDanceCard(batch,sk,who,picks);
+      if(batch.epoch!==epoch) throw EPOCH;
+      done++;
+      if(batch.fast || document.hidden) continue;
+      // A slow device should catch up to the playhead, not accumulate delay.
+      const remaining=batch.start+(i+1)*290-performance.now();
+      if(remaining<=0) continue;
+      danceStep.textContent=(i+1)+' / '+n;
+      danceLabel.textContent=NAME[who]+' · '+sk.name;
+      danceBar.style.setProperty('--accent',sk.color);
+      danceBar.style.setProperty('--progress',((i+1)/n*100)+'%');
+      refreshUI(false);
+      const target=picks[picks.length-1];
+      if(target) ring(cx(target.c),cy(target.r),sk.color,52,.25,3);
+      sfx.pluck(290+24*i,0,.08);
+      await dancePause(batch,remaining);
+    }
+    if(batch.epoch!==epoch) throw EPOCH;
+    logLine('群魔乱舞一共放了 '+done+' 张牌');
+    if(!batch.fast) { sfx.drum(.45); ring(W/2,H/2,'#e4adff',128,.32,3); }
+  } finally {
+    if(dance===batch) {
+      dance=null; danceBar.hidden=true;
+      setTint(null); splashEl.className='';
+      if(batch.epoch===epoch) refreshUI(false);
+    }
+  }
+}
+
 const SKILLS = [
   ...Strategy.ids.map(planCard),
   fieldCard('kjtt','开疆拓土','拓','#6edccc',2),
@@ -2323,30 +2440,7 @@ const SKILLS = [
   { id: 'qmlw', name: '群魔乱舞', cost: 10, cat: '乱', glyph: '魔', color: '#c04aff', short: '随机连放 6～10 张牌，七成帮你三成帮对面',
     desc: '请神容易送神难：随机连续发动 6 到 10 张成语牌，放哪张、打谁，全看天意。每一张有七成机会算你放的，三成机会算对手放的——妖魔不认主。占便宜的时候别放，要翻盘的时候再赌。', lore: '一群妖魔鬼怪乱跳乱舞。出自赵朴初的词，形容坏人猖狂。',
     ai: s => material(s) <= material(opp(s)) + 30 ? [] : null,
-    async run(s) {
-      const n = 6 + Math.floor(lrand() * 5), vb = bounds(), TINT = '#2a0a4a';
-      setTint(TINT, .5); sfx.rumble(); shake(14);
-      const bg = addFx({ life: 999, draw() {}, upd(t, dt) {
-        for (let i = 0; i < dt * 18; i++) P({ x: rand(vb.x0, vb.x1), y: vb.y1 + 20, vx: rand(-40, 40), vy: -rand(120, 340), life: rand(1.2, 2.4), size: rand(16, 34), end: 1.3, color: pick(['#c04aff', '#ff4ad0', '#7a4aff', '#4affd0']), shape: 't', text: pick(['魔', '乱', '舞', '妖', '鬼']), alpha: .5, fade: 'late' });
-      } });
-      floatText(W / 2, H / 2, `这次放 ${n} 张`, '#e6b8ff', 40);
-      await sleep(900);
-      let done = 0;
-      for (let i = 0; i < n && !S.winner; i++) {
-        const who = lrand() < .7 ? s : opp(s);                 // 妖魔不认主：三成机会替对手放
-        const pool = SKILLS.filter(k => !k.tok && !k.secret && k.id !== 'qmlw' && k.id !== 'dsxp' && (!k.can || k.can(who)));
-        const sk = lpick(pool), picks = randPicks(sk, who);
-        if (!picks) continue;
-        await miniTitle(sk, `群魔乱舞　第 ${i + 1} / ${n} 张　算${pname(who)}的`);
-        logSkill(who,sk.id,`乱舞第 ${i + 1} 张`);
-        await sk.run(who, picks); done++;
-        setTint(TINT, .5); refreshUI();
-        await sleep(180);
-      }
-      bg.life = 0; flash('#e6b8ff', .5, 320); shake(18); sfx.gong();
-      await sleep(500);
-      logLine(`群魔乱舞一共放了 ${done} 张牌`);
-    } },
+    run:runDance },
   { id: 'btxd', name: '冰天雪地', cost: 6, cat: '乱', glyph: '冰', color: '#8fe0ff', short: '敌方全体冻住 1 回合',
     desc: '寒潮过境，敌方所有棋子（将帅也算）全部冻成冰坨，对方下个回合一步都走不了。牌还是能出的。', lore: '到处是冰和雪，形容冷到了极点。',
     can: s => foes(s).some(p => !p.shield), ai: s => foes(s).length >= 6 ? [] : null,
@@ -2641,7 +2735,9 @@ function buildCard(id) {
 const hand = { els: new Map(), hover: null, sel: null, drag: null, carry: '', from: '' };
 function opPlatePos() { const m = plateOp.querySelector('.mini') || plateOp, b = m.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; }
 function refreshFrom(src) { hand.from = src; refreshUI(); hand.from = ''; }      // src 为 'op'：新到手的牌从对手那边飞过来
-function flyCardToOp(uid) {             // 自己的一张牌被拿走：扣过去，飞向对手
+function flyCardToOp(uid) {
+  if (instantSkill) return;
+  // 自己的一张牌被拿走：扣过去，飞向对手
   const o = hand.els.get(uid); if (!o) return;
   hand.els.delete(uid);
   const z = handZone(), p = opPlatePos(), el = o.el;
@@ -2850,7 +2946,9 @@ async function revealCard(side, card, o, leadMs) {
   el.querySelector('.tilt').style.transform = '';
   el.style.transform = `translate(${ctrX - z.cw / 2}px,${ctrY + z.ch * z.cast / 2 - z.ch}px) rotate(0deg) scale(${z.cast})`;
   el.classList.remove('down'); if (!leadMs) sfx.cardPlay(); layoutHand();
-  await sleep(o ? Math.max(120,640-leadMs) : 980);
+  const quick=sk.id==='qmlw';
+  if(!document.hidden || !quick) await sleep(quick ? Math.max(100,360-leadMs) : o ? Math.max(120,640-leadMs) : 980);
+  if(quick) { el.remove(); return; }
   el.classList.add('burn');
   burst(W / 2, H / 2, { n: 46, colors: [sk.color, '#fff', '#ffe3a8'], spd: [120, 620], life: [.4, .9], size: [2, 6], shape: 's', end: 1 });
   ring(W / 2, H / 2, sk.color, 260, .5, 6);
@@ -2954,6 +3052,8 @@ function snap() {
 }
 function resetFx() {
   finishFeedback();
+  finishDanceAnimation();
+  dance?.cancel?.();
   epoch++;
   for (const w of pendingSleeps) { clearTimeout(w.t); w.rej(EPOCH); } pendingSleeps.clear();
   for (const w of tweens) w.rej(EPOCH); tweens.length = 0;
@@ -3051,7 +3151,7 @@ async function castCard(side, id, picks, trigger, leadMs=0) {
   showDesc(sk);
   logSkill(side,sk.id);
   await revealCard(side, card, o,leadMs);
-  await intro(sk, side);
+  if(sk.id!=='qmlw') await intro(sk, side);
   measure();
   if (trigger?.id==='dntq') { announcePlan(trigger.id); await fizzle(sk,side); }       // 中了对牛弹琴：这张白打
   else await sk.run(side, picks);
@@ -3098,6 +3198,7 @@ function crossingWake(x0,y0,x1,y1) {
     spd:[25,120],life:[.22,.55],g:145,drag:2});
 }
 function landing(fromX,fromY,x,y,capture,side,scale=1) {
+  if (instantSkill) return;
   const water=Math.abs(y-H/2)<=34;
   if (!opt.reduce) stage?.impulse(x-W/2,H/2-y,capture?2:.9);
   addFx(battleImpact({fromX,fromY,x,y,capture,side,scale,water,reduce:opt.reduce}));
@@ -3154,6 +3255,31 @@ async function doMove(p, r, c, leadMs=0) {
 }
 // 一步出招：move 走棋 / cast 出牌 / end 结束回合。自己的、电脑的、联机对面的都走这里。
 async function perform(a, expired = false, leadMs=0) {
+  // Never publish a partially applied action. In a room the other player's
+  // snapshot or the server rollback wins. Offline, restore the prior position.
+  const before=JSON.parse(JSON.stringify({state:snap(),plans,last:S.last}));
+  const logTail=logEl.lastElementChild;
+  const e=epoch;
+  try {
+    await applyAction(a,expired,leadMs);
+  } catch(error) {
+    if(error===EPOCH || epoch!==e) throw EPOCH;
+    console.error('出招结算中断',error);
+    loadState(before.state,{deal:false});
+    plans=before.plans; S.last=before.last;
+    hidePreview();
+    while (logEl.lastElementChild && logEl.lastElementChild!==logTail) logEl.lastElementChild.remove();
+    refreshUI(false);
+    if(cfg.mode==='ai') {
+      logLine('本次出招未完成，已恢复到出招前。');
+      if(S.turn!==me && a.k!=='end') runAct({k:'end'});
+    }
+    throw error;
+  } finally {
+    if(epoch===e) { S.busy=false; refreshUI(); }
+  }
+}
+async function applyAction(a, expired, leadMs) {
   if (expired) timeUp();
   S.busy = true; seedLogic(a.seed); refreshUI();
   const side=S.turn;
@@ -3173,12 +3299,11 @@ async function perform(a, expired = false, leadMs=0) {
     if(p && p.side===side && S.movesLeft>0 && movesOf(p,S.moveIdx>=1).some(([r,c])=>r===a.r&&c===a.c))
       await resolveMove(p,a.r,a.c,trigger,leadMs);
   }
-  else if(a.k==='cast') { if(a.side===side && card) await castCard(side,a.uid,a.picks||[],trigger); }
+  else if(a.k==='cast') { if(a.side===side && card) await castCard(side,a.uid,a.picks||[],trigger,leadMs); }
   else if (a.k === 'end') {
     await endTurnFlow(leadMs);
     if (cfg.mode === 'ai') setDeadline(Date.now() + 40000);
   }
-  S.busy = false; refreshUI();
 }
 // Start only the presentation while the action travels to the server. The
 // logical grid, hand, clocks and plan reactions stay unchanged until the echo.
@@ -3243,7 +3368,7 @@ function submit(a, expired = false) {
   if (cfg.mode === 'net') {
     net.waiting = true; beginFeedback(a,gid,n); renderPlates();
     const es = net.es;
-    netSend({ t:'act', gid, n, act:a }).then(result => {
+    netSend({ t:'act', gid, n, act:a, quickCombo:true }).then(result => {
       if (result.err && es===net.es && net.feedback?.a===a && result.err!=='late') connect();
     });
     return;
@@ -3377,7 +3502,7 @@ function netSend(m) {
   };
   // The SSE echo already confirms the preceding action. A late HTTP body or
   // unrelated profile/emote must not delay the snapshot or the next action.
-  if (m.t==='act' || m.t==='sync') return send();
+  if (m.t==='act' || m.t==='sync' || m.t==='failed') return send();
   net.chain = net.chain.then(send, send);
   return net.chain;
 }
@@ -3449,6 +3574,10 @@ function netRecv(m) {
       if (!net.watch) maybeStart(m);
       break;
     case 'start': case 'resume': case 'sync': {
+      if(m.info?.rollback || (m.t==='start' && net.started)) resetFx();
+      // A faster peer has committed this action. Finish any remaining rules
+      // in order without making the local player wait for all the visual beats.
+      if (m.t==='sync' && S?.gid===m.gid && m.n===S.n+1) finishDanceAnimation();
       net.settled={gid:m.gid,n:m.n};
       const es = net.es, deadline = m.remaining === null ? Infinity : Date.now() + m.remaining;
       enqueue(() => {
@@ -3472,8 +3601,13 @@ function netRecv(m) {
         if (fresh) {
           hideLobby(); clearHistory();
           if (m.t === 'resume') for (const event of m.history || []) logHistoryEvent(event, true);
-          logLine(net.watch ? '已入观战席，红方在下。' : m.t === 'start' ? '对局开始，红方先走。' : '已恢复棋局。');
-          toast(net.watch ? '观战中' : '你执' + (me === 'r' ? '红' : '黑'));
+          if(m.info?.rollback) {
+            logLine('结算中断，已恢复到出招前的棋局。');
+            toast('已恢复棋局，可继续走棋');
+          } else {
+            logLine(net.watch ? '已入观战席，红方在下。' : m.t === 'start' ? '对局开始，红方先走。' : '已恢复棋局。');
+            toast(net.watch ? '观战中' : '你执' + (me === 'r' ? '红' : '黑'));
+          }
         } else if (net.watch && m.info) {
           logHistoryEvent(m.info);
         }
@@ -3487,11 +3621,21 @@ function netRecv(m) {
       enqueue(async () => {
         if (es !== net.es || net.watch || !net.started || S.gid !== m.gid || m.n !== S.n + 1) return;
         net.waiting = true;
-        await perform(m.act, m.expired, finishFeedback(m));
+        try {
+          await perform(m.act, m.expired, finishFeedback(m));
+        } catch (error) {
+          if (error===EPOCH || es!==net.es || S?.gid!==m.gid) return;
+          if (net.settled?.gid===m.gid && net.settled.n>=m.n) return;
+          toast('结算中断，正在恢复棋局');
+          netSend({t:'failed',gid:m.gid,n:m.n,actionId:m.actionId}).then(result=>{
+            if(result.err && es===net.es && net.waiting) connect();
+          });
+          return;
+        }
         if (es !== net.es || S.gid !== m.gid) return;
         S.n = m.n;
         if(net.settled?.gid===m.gid && net.settled.n>=m.n) return;
-        netSend({ t:'sync', gid:S.gid, n:S.n, state:snap() }).then(result=>{
+        netSend({ t:'sync', gid:S.gid, n:S.n, actionId:m.actionId, state:snap() }).then(result=>{
           if(result.err && es===net.es && S?.gid===m.gid && S.n===m.n && net.waiting) connect();
         });
       });
@@ -3858,6 +4002,7 @@ function toast(msg) {
   setTimeout(setHint, 1550);
 }
 function refreshUI(deal = true) {
+  if (instantSkill) return;
   idleBoard=null;
   if (!S) return;
   updatePlans(); renderPlates(); syncHand(deal); setHint(); renderNetTag();
