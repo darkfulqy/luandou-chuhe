@@ -5,7 +5,7 @@ window.createBoard3D = function createBoard3D(canvas, T, width, height) {
   const gl = canvas.getContext('webgl2', { alpha:true, antialias:true, preserveDrawingBuffer:true });
   if (!gl) return null;
   const renderer = new T.WebGLRenderer({ canvas, context:gl, alpha:true, antialias:true, preserveDrawingBuffer:true });
-  renderer.setPixelRatio(Math.min(2, Math.max(1.35, window.devicePixelRatio || 1)));
+  renderer.setPixelRatio(Math.min(2, Math.max(1, window.devicePixelRatio || 1)));
   renderer.setSize(width, height, false);
   const scene = new T.Scene();
   const camera = new T.OrthographicCamera(-width/2,width/2,height/2,-height/2,1,3000);
@@ -56,15 +56,22 @@ window.createBoard3D = function createBoard3D(canvas, T, width, height) {
   banks.renderOrder=-1;
   let ground, removeScenery;
   let nextTick=0, waterWidth=0, strip=0;
+  // Keeping the frame buffer allows a scissored refresh of just the waves.
+  // Skip all pieces outside the band rather than submitting their meshes every tick.
+  let cadence=1/25;
+  const outside=[];
   function tick(time, reduced) {
     if (reduced || !ground || time<nextTick) return;
-    nextTick=time+1/25;
+    const late=time-nextTick;
+    cadence=late>.048 ? Math.min(.16,cadence+.025) : Math.max(.04,cadence-.003);
+    nextTick=time+cadence;
     water.update({width:waterWidth,time});
-    // Repaint only the river band when nothing else on the board changed.
+    for(const obj of outside) obj.visible=false;
     renderer.setScissor(0,height/2-strip,width,strip*2);
     renderer.setScissorTest(true);
     renderer.render(scene,camera);
     renderer.setScissorTest(false);
+    for(const obj of outside) obj.visible=true;
   }
 
   const shadowCanvas=document.createElement('canvas');
@@ -108,7 +115,8 @@ window.createBoard3D = function createBoard3D(canvas, T, width, height) {
     waterWidth=w-96;
     strip=Math.ceil((32*Math.cos(tilt)+5)*scale)+2;
     water.update({width:waterWidth,time:frame.time,reduce:frame.reduced});
-    nextTick=frame.time+1/25;
+    nextTick=frame.time+cadence;
+    outside.length=0;
     banks.position.y=-banks.position.z*Math.tan(tilt);
     if (board !== ground) {
       removeScenery?.();
@@ -137,6 +145,8 @@ window.createBoard3D = function createBoard3D(canvas, T, width, height) {
       body.scale.set(p.scale*Math.abs(p.sx),p.scale,p.scale);
       contact.position.set(x+3+p.lift*.18,y-4-p.lift*.24,.45);
       contact.scale.setScalar(77*p.scale+p.lift*.28);
+      const distance=Math.abs(y)*Math.cos(tilt);
+      if (distance>strip/scale+50*p.scale+1.3*p.lift) outside.push(body,contact);
       const red=p.side==='r', color=p.gold?0xa45a0d:red?0x9f1b13:0x263446;
       foot.material=paint(red?0x59120d:0x141b23);
       barrel.material=lip.material=paint(color);

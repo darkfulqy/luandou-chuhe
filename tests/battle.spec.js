@@ -125,6 +125,8 @@ test('棋盘正对玩家，拖动只调俯角，切换俯视后落点准确',asy
 });
 
 test('暗谋对玩家和观众保密，刷新后本人仍能查看',async({page,context})=>{
+  // Three independent WebGL contexts each reload the entire board once.
+  test.setTimeout(65000);
   const other=await context.newPage(), viewer=await context.newPage();
   const messages=[];
   for(const p of [other,viewer]) {

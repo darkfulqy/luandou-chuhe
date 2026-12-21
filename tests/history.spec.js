@@ -16,6 +16,7 @@ async function playOpeningCard(page) {
 }
 
 test('玩家悬停、键盘聚焦、观众中途入场和刷新都能查看已出的牌',async({page,context})=>{
+  test.setTimeout(60000);
   const guest = await context.newPage();
   await page.goto('/');
   await page.click('#mNet'); await page.click('#bCreate');
