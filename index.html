@@ -1,0 +1,2742 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>乱斗楚河 成语大招象棋</title>
+<meta name="claude:search" content="乱斗楚河是一款成语卡牌象棋小游戏。玩家在中国象棋棋盘上走棋，同时从牌库抽牌、花气珠打出草木皆兵、火烧连营、泰山压顶、群魔乱舞、黄袍加身等 38 种成语技能牌，有随机连放、冰冻全场、将帅变身、回气、抽牌偷牌等花样，吃掉对方将帅获胜。可以打电脑；通过自带的游戏服务器打开时可以开房间和朋友联机对战。黑漆棋盘配金线，手牌是带插画的立体卡牌，技能有大字幕、粒子特效、震屏和合成音效。也可以叫技能象棋、大招象棋、卡牌象棋。">
+<link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* 布局：棋盘居中，上下各一条名牌（对手在上、自己在下），手牌扇形排在屏幕底边，右侧是说明和战报；窄屏只留棋盘和手牌。
+     只做一个深色世界：黑漆、金线、朱砂。卡牌和大招字幕是唯一的"吵"，其余界面保持安静。 */
+  color-scheme:dark;
+  --lacquer:#0e0a08;   /* 页面底：黑漆 */
+  --wood:#1c140e;      /* 面板：深木 */
+  --seam:#4a3725;      /* 描边：木缝 */
+  --gold:#e3b866;      /* 金线 */
+  --gold-hi:#ffe3a8;   /* 高光金 */
+  --cinnabar:#ff7a66;  /* 朱砂：红方 */
+  --steel:#a9cbea;     /* 青钢：黑方 */
+  --paper:#f3e9d6;     /* 正文 */
+  --ash:#a39078;       /* 次要文字 */
+  --cw:124px;          /* 手牌宽度，脚本按屏幕改 */
+  --disp:"Ma Shan Zheng","Kaiti SC","STKaiti","KaiTi","BiauKai",serif;
+  --body:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{
+  background:
+    radial-gradient(1100px 640px at 12% -8%,rgba(190,44,30,.24),transparent 62%),
+    radial-gradient(900px 600px at 108% 108%,rgba(227,184,102,.13),transparent 60%),
+    var(--lacquer);
+  color:var(--paper);font-family:var(--body);font-size:14px;line-height:1.5;overflow-x:hidden;
+}
+button,input{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible{outline:2px solid var(--gold-hi);outline-offset:2px}
+
+#shaker{position:relative;min-height:100%;padding:8px 16px 0;will-change:transform}
+.top{display:flex;align-items:center;justify-content:space-between;gap:6px 14px;flex-wrap:wrap;max-width:1140px;margin:0 auto 6px}
+.brand{display:flex;align-items:baseline;gap:10px;white-space:nowrap}
+.brand h1{margin:0;font-family:var(--disp);font-weight:400;font-size:32px;line-height:1.1;letter-spacing:.06em;color:var(--gold-hi);text-shadow:0 0 18px rgba(255,110,50,.55),2px 2px 0 #5a0f0a}
+.brand .tag{font-size:12px;color:var(--ash);letter-spacing:.32em}
+.tools{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+#netTag{font-size:12px;color:var(--gold);white-space:nowrap}
+#netTag.bad{color:var(--cinnabar)}
+.btn{font-size:13px;background:rgba(255,255,255,.04);border:1px solid var(--seam);border-radius:8px;padding:6px 10px;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--gold);color:var(--gold-hi)}
+.btn.strong{border-color:var(--gold);color:var(--gold-hi)}
+.seg{display:inline-flex;border:1px solid var(--seam);border-radius:8px;overflow:hidden}
+.seg button{font-size:13px;color:var(--ash);background:transparent;border:0;padding:6px 10px;cursor:pointer;white-space:nowrap}
+.seg button+button{border-left:1px solid var(--seam)}
+.seg button.on{background:rgba(227,184,102,.16);color:var(--gold-hi)}
+
+.main{display:flex;flex-direction:column;align-items:center;gap:14px;max-width:1140px;margin:0 auto}
+.main.wide{flex-direction:row;align-items:flex-start;justify-content:center}
+.boardCol{position:relative;flex:0 0 auto;width:min(100%,560px)}
+.plate{display:flex;align-items:center;gap:8px;height:40px;padding:0 6px 0 8px;margin:4px 0;border:1px solid var(--seam);border-radius:10px;background:var(--wood);font-size:13px;white-space:nowrap;overflow:hidden;transition:box-shadow .2s,border-color .2s}
+.plate.turn{border-color:var(--gold);box-shadow:0 0 0 1px rgba(227,184,102,.3),0 0 22px rgba(227,184,102,.16)}
+.plate .sealK{flex:0 0 auto;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-family:var(--disp);font-size:17px;line-height:1}
+.plate.r .sealK{background:radial-gradient(circle at 35% 30%,#ff6f5a,#8a1410);color:#ffe9b0;border:1px solid #ffcf7a}
+.plate.b .sealK{background:radial-gradient(circle at 35% 30%,#62707f,#0b0e12);color:#dcefff;border:1px solid #a9cbea}
+.plate>*{flex:0 0 auto}
+.plate .who{flex:0 1 auto;min-width:1.2em;font-family:var(--disp);font-size:20px;line-height:1.1;max-width:6em;overflow:hidden;text-overflow:ellipsis}
+.plate.r .who{color:var(--cinnabar)}
+.plate.b .who{color:var(--steel)}
+.plate .sp{flex:1 1 0;min-width:0}
+.gems{display:flex;gap:2px;align-items:center}
+.gem{width:10px;height:13px;clip-path:polygon(50% 0,100% 35%,50% 100%,0 35%);background:#2a2019}
+.gem.empty{background:#6a5238}
+.gem.on{background:linear-gradient(160deg,#fff3c8,#f0a020 55%,#b05a00)}
+.mana{color:var(--gold);font-size:12px;font-variant-numeric:tabular-nums}
+.badge{font-size:11px;line-height:1;padding:3px 7px;border-radius:999px;border:1px solid currentColor}
+.mini{display:flex;align-items:center}
+.mini i{width:13px;height:18px;margin-left:-6px;border-radius:2px;background:linear-gradient(160deg,#8a1e14,#2a0a07);border:1px solid #c99a4a;box-shadow:0 1px 2px rgba(0,0,0,.5)}
+.mini i:first-child{margin-left:0}
+.cnt{color:var(--ash);font-size:12px;font-variant-numeric:tabular-nums}
+.cnt.nar{display:none}
+.emoBtn{flex:0 0 auto;width:28px;height:28px;border-radius:50%;border:1px solid var(--seam);background:rgba(255,255,255,.04);font-family:var(--disp);font-size:16px;line-height:1;cursor:pointer;padding:0}
+.emoBtn:hover{border-color:var(--gold);color:var(--gold-hi)}
+.endBtn{flex:0 0 auto;font-family:var(--disp);font-size:18px;line-height:1;padding:6px 12px;border-radius:8px;border:1px solid var(--seam);background:rgba(255,255,255,.04);color:var(--ash);cursor:not-allowed}
+.endBtn.can{border-color:#ffd98a;color:#3a1200;background:linear-gradient(180deg,#ffe3a8,#f0a020);cursor:pointer}
+.endBtn.pulse{animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 4px rgba(255,200,90,.35),0 0 18px rgba(255,180,60,.8)}}
+.main:not(.wide) .plate .sealK{display:none}
+.main:not(.wide) .gems{display:none}
+.main:not(.wide) .mana::before{content:"";display:inline-block;width:8px;height:11px;margin-right:4px;vertical-align:-1px;clip-path:polygon(50% 0,100% 35%,50% 100%,0 35%);background:linear-gradient(160deg,#fff3c8,#f0a020 55%,#b05a00)}
+.main:not(.wide) .mana{font-size:14px}
+.main:not(.wide) .endBtn{font-size:16px;padding:6px 8px}
+.main:not(.wide) .plate{gap:6px}
+.main:not(.wide) .cnt.nar{display:inline}
+.main:not(.wide) .side{display:none}
+
+.boardWrap{position:relative;aspect-ratio:608/672;border-radius:12px;box-shadow:0 14px 40px rgba(0,0,0,.6),0 0 0 1px #5b4630}
+#cv{display:block;width:100%;height:100%;border-radius:12px;cursor:pointer;touch-action:manipulation}
+#hint{position:absolute;left:50%;top:-41px;transform:translateX(-50%);pointer-events:none;display:none;align-items:center;gap:8px;max-width:calc(100% - 16px);padding:6px 8px 6px 14px;border-radius:999px;background:rgba(10,7,5,.92);border:1px solid var(--gold);font-size:13px;z-index:9;box-shadow:0 6px 20px rgba(0,0,0,.5);white-space:nowrap}
+#hint.on{display:flex}
+#hint .x{pointer-events:auto;font-size:12px;border:1px solid var(--seam);background:transparent;border-radius:999px;padding:2px 9px;cursor:pointer;white-space:nowrap}
+#hint .x:hover{border-color:var(--gold)}
+#over{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;border-radius:12px;background:radial-gradient(ellipse at center,rgba(10,6,4,.86),rgba(10,6,4,.4));z-index:6;text-align:center;padding:16px}
+#over.on{display:flex}
+#over .ttl{font-family:var(--disp);font-size:clamp(52px,15vw,104px);line-height:1;color:var(--gold-hi);text-shadow:0 0 30px rgba(255,90,40,.8),3px 3px 0 #6a120c}
+#over .sub2{color:var(--ash);font-size:13px}
+.go{font-family:var(--disp);font-size:26px;line-height:1.2;letter-spacing:.2em;padding:8px 24px 8px 30px;border-radius:12px;border:1px solid #ffd98a;color:#3a1200;background:linear-gradient(180deg,#ffe3a8,#f0a020);cursor:pointer;box-shadow:0 8px 26px rgba(240,160,32,.45)}
+.bubble{position:absolute;left:12px;z-index:8;max-width:80%;background:var(--paper);color:#2a1a0e;font-family:var(--disp);font-size:22px;line-height:1.2;padding:5px 14px;border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.5);pointer-events:none;animation:bub 2.3s both}
+.bubble.op{top:48px;border-top-left-radius:2px}
+.bubble.me{bottom:48px;border-bottom-left-radius:2px}
+@keyframes bub{0%{opacity:0;transform:scale(.6)}8%{opacity:1;transform:scale(1.08)}14%{transform:scale(1)}85%{opacity:1}100%{opacity:0}}
+#emoMenu{position:absolute;right:0;bottom:48px;z-index:8;display:none;flex-direction:column;gap:4px;padding:6px;border:1px solid var(--gold);border-radius:10px;background:rgba(14,10,8,.96);box-shadow:0 10px 30px rgba(0,0,0,.6)}
+#emoMenu.on{display:flex}
+#emoMenu button{font-family:var(--disp);font-size:18px;line-height:1.2;text-align:left;background:transparent;border:0;border-radius:6px;padding:4px 10px;cursor:pointer;white-space:nowrap}
+#emoMenu button:hover{background:rgba(227,184,102,.16);color:var(--gold-hi)}
+
+.side{flex:1 1 280px;width:100%;max-width:400px;min-width:0;display:flex;flex-direction:column;gap:8px;overflow:auto;padding:4px 2px 0 0}
+.desc{border:1px solid var(--seam);border-radius:10px;background:var(--wood);padding:10px 12px;font-size:13px;line-height:1.6;min-height:112px}
+.desc b{font-family:var(--disp);font-weight:400;font-size:24px;line-height:1.2;color:var(--gold-hi);margin-right:8px}
+.desc .pill{--c:#e3b866;font-size:11px;color:var(--c);border:1px solid var(--c);border-radius:999px;padding:1px 8px;vertical-align:4px;white-space:nowrap}
+.desc .lore{color:var(--ash);font-size:12px;margin-top:4px}
+.log{border:1px solid var(--seam);border-radius:10px;background:rgba(0,0,0,.25);padding:7px 11px;font-size:12px;line-height:1.65;flex:1 1 140px;min-height:120px;overflow:auto;color:var(--ash)}
+.log .r{color:var(--cinnabar)}
+.log .b{color:var(--steel)}
+.log em{font-style:normal;color:var(--gold-hi)}
+
+#tint{position:absolute;inset:0;z-index:20;pointer-events:none;opacity:0;transition:opacity .3s}
+#fx{position:absolute;left:0;top:0;width:100%;height:100%;z-index:30;pointer-events:none}
+#flash{position:fixed;inset:0;z-index:70;pointer-events:none;opacity:0;background:#fff}
+
+/* ---------- 卡牌：正反两面的立体牌，尺寸全用 em，跟着 --cw 缩放 ---------- */
+#cards{position:fixed;inset:0;z-index:45;pointer-events:none;perspective:1500px;font-size:calc(var(--cw) / 12.4)}
+.cardEl{position:absolute;left:0;top:0;width:12.4em;height:17.4em;transform-origin:50% 100%;transform-style:preserve-3d;transition:transform .36s cubic-bezier(.2,.85,.25,1),opacity .28s,filter .28s;pointer-events:auto;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
+.cardEl.drag{transition:none;cursor:grabbing}
+.cardEl .tilt{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .42s cubic-bezier(.2,.85,.25,1)}
+.cardEl.down .tilt{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;border-radius:.85em;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.front{--c:#e3b866;--rc:#b9a88c;background:linear-gradient(165deg,color-mix(in srgb,var(--c) 26%,#1d140d),#120c08 72%);border:.16em solid #c99a4a;box-shadow:inset 0 0 0 .1em #2a1a0c,inset 0 0 0 .2em rgba(227,184,102,.35),0 .5em 1.4em rgba(0,0,0,.65)}
+.back{transform:rotateY(180deg);display:grid;place-items:center;background:radial-gradient(circle at 50% 50%,#8a1e14 0,#4a0e0a 42%,#1a0806 100%);border:.16em solid #c99a4a;box-shadow:inset 0 0 0 .1em #2a1a0c,inset 0 0 0 .55em rgba(227,184,102,.16),0 .5em 1.4em rgba(0,0,0,.65)}
+.back::before{content:"乱";display:grid;place-items:center;width:1.5em;height:1.5em;font-family:var(--disp);font-size:5.4em;line-height:1;color:var(--gold-hi);border-radius:50%;border:.04em solid rgba(227,184,102,.85);box-shadow:0 0 0 .1em rgba(0,0,0,.35),0 0 0 .14em rgba(227,184,102,.4);text-shadow:0 0 .2em rgba(255,120,60,.7)}
+.front .art{position:absolute;left:.7em;right:.7em;top:3.25em;height:7.6em;border-radius:.45em;overflow:hidden}
+.front .art canvas{display:block;width:100%;height:100%}
+.front .art::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 .08em rgba(227,184,102,.7),inset 0 0 1.2em rgba(0,0,0,.6)}
+.front .nm{position:absolute;left:0;right:0;top:.36em;text-align:center;font-family:var(--disp);font-size:1.7em;line-height:1.35;white-space:nowrap;color:color-mix(in srgb,var(--c) 40%,#fff);text-shadow:0 .06em 0 #000,0 0 .5em color-mix(in srgb,var(--c) 60%,transparent)}
+.front .cost{position:absolute;left:.25em;top:.25em;width:1.75em;height:1.75em;display:grid;place-items:center;font-size:1.45em;line-height:1;font-weight:800;font-variant-numeric:tabular-nums;border-radius:50%;color:#3a1c00;background:radial-gradient(circle at 35% 30%,#fff6d0,#f3a81f 58%,#b05a00);border:.08em solid #fff0c0;box-shadow:0 .1em .3em rgba(0,0,0,.6)}
+.cardEl.poor .cost{filter:grayscale(.85) brightness(.75)}
+.front .seal{position:absolute;right:.45em;top:.5em;width:1.45em;height:1.45em;display:grid;place-items:center;font-family:var(--disp);font-size:1.15em;line-height:1;color:#ffe9d0;background:#b3261e;border-radius:.2em;transform:rotate(5deg);box-shadow:inset 0 0 0 .06em rgba(255,255,255,.35)}
+.front .ds{position:absolute;left:.8em;right:.8em;top:10.55em;font-size:1.06em;line-height:1.38;text-align:center;color:#eadcc2}
+.front .rar{position:absolute;left:0;right:0;bottom:.5em;text-align:center;font-size:.9em;line-height:1.2;letter-spacing:.3em;color:var(--rc)}
+.front .rar::before{content:"";display:inline-block;width:.7em;height:.9em;margin-right:.5em;vertical-align:-.1em;background:var(--rc);clip-path:polygon(50% 0,100% 35%,50% 100%,0 35%)}
+.front.q2{--rc:#7ab8ff}
+.front.q3{--rc:#c78cff}
+.front.q4{--rc:#ffcf5a;border-color:#ffd76a}
+.front.q4::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(115deg,transparent 32%,rgba(255,230,150,.34) 48%,transparent 62%);background-size:260% 100%;animation:sheen 2.8s linear infinite;pointer-events:none}
+@keyframes sheen{from{background-position:130% 0}to{background-position:-130% 0}}
+.front .glare{position:absolute;inset:0;background:radial-gradient(circle at var(--gx,50%) var(--gy,0%),rgba(255,255,255,.3),transparent 55%);opacity:0;transition:opacity .2s;mix-blend-mode:screen;pointer-events:none}
+.cardEl.lift .glare{opacity:1}
+.cardEl.ok .front{box-shadow:inset 0 0 0 .1em #2a1a0c,inset 0 0 0 .2em rgba(227,184,102,.35),0 0 0 .12em #c8ffa8,0 0 1.3em rgba(150,255,140,.7),0 .5em 1.4em rgba(0,0,0,.65)}
+.cardEl.armed .front{box-shadow:inset 0 0 0 .1em #2a1a0c,0 0 0 .14em #fff,0 0 1.6em var(--c),0 0 3em var(--c)}
+.cardEl.cast .front{box-shadow:inset 0 0 0 .1em #2a1a0c,0 0 0 .14em #fff,0 0 2.4em var(--c),0 0 5em var(--c)}
+.cardEl.burn{opacity:0;filter:blur(6px) brightness(2.6)}
+.cardEl.ready .front{box-shadow:inset 0 0 0 .1em #2a1a0c,0 0 0 .16em #fff,0 0 2em var(--c),0 0 4.5em var(--c)}
+.cardEl.nope .tilt{animation:nope .3s}
+@keyframes nope{20%{transform:translateX(-.7em) rotate(-3deg)}60%{transform:translateX(.7em) rotate(3deg)}}
+.boardWrap{transition:box-shadow .15s}
+.boardWrap.drop{box-shadow:0 14px 40px rgba(0,0,0,.6),0 0 0 2px var(--gold-hi),0 0 50px rgba(255,200,90,.6)}
+/* 瞄准箭头 */
+#aim{--c:#e3b866;position:fixed;left:0;top:0;width:100%;height:100%;z-index:46;pointer-events:none;display:none;overflow:visible}
+#aim.on{display:block}
+#aim path{fill:none;stroke-linecap:round}
+#aim .glow{stroke:var(--c);stroke-width:18;opacity:.32}
+#aim .line{stroke:#fff;stroke-width:7;stroke-dasharray:16 13;opacity:.8;animation:aimDash .42s linear infinite}
+#aim .head{fill:#fff;stroke:var(--c);stroke-width:3;stroke-linejoin:round;opacity:.85}
+#aim.lock .glow{stroke-width:24;opacity:.6}
+#aim.lock .line{opacity:1}
+#aim.lock .head{fill:var(--c);stroke:#fff;opacity:1}
+@keyframes aimDash{to{stroke-dashoffset:-29}}
+#pile{position:fixed;right:16px;bottom:12px;z-index:44;width:calc(var(--cw) * .6);height:calc(var(--cw) * .84);display:grid;place-items:center;text-align:center;border-radius:8px;background:radial-gradient(circle at 50% 50%,#8a1e14 0,#4a0e0a 45%,#1a0806 100%);border:1.5px solid #c99a4a;box-shadow:2px 2px 0 #3a0c08,4px 4px 0 #2a0806,6px 6px 0 #1a0504,0 8px 20px rgba(0,0,0,.6);color:var(--gold-hi);font-size:12px;line-height:1.2;pointer-events:none}
+#pile b{display:block;font-family:var(--disp);font-weight:400;font-size:24px;line-height:1.1}
+body.narrow #pile{display:none}
+body.narrow .brand .tag{display:none}
+body.narrow .brand h1{font-size:24px}
+body.narrow .btn,body.narrow .seg button{font-size:12px;padding:5px 8px}
+body.narrow #shaker{padding:6px 10px 0}
+
+/* ---------- 联机大厅 ---------- */
+.modal{position:fixed;inset:0;z-index:80;display:none;place-items:center;padding:16px;background:rgba(6,4,3,.8);backdrop-filter:blur(4px)}
+.modal.on{display:grid}
+.sheet{width:min(420px,100%);display:flex;flex-direction:column;gap:10px;padding:22px 22px 18px;border:1px solid var(--gold);border-radius:16px;background:linear-gradient(180deg,#21170f,#120c08);box-shadow:0 30px 80px rgba(0,0,0,.7),0 0 60px rgba(200,50,30,.25)}
+.sheet h2{margin:0;font-family:var(--disp);font-weight:400;font-size:40px;line-height:1.1;color:var(--gold-hi);text-shadow:0 0 22px rgba(255,90,40,.6),2px 2px 0 #6a120c;text-wrap:balance}
+.sheet .msg{margin:0;color:var(--ash);font-size:13px;min-height:1.5em}
+.sheet label,.sheet .or{font-size:12px;color:var(--ash)}
+.sheet input{width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--seam);background:rgba(0,0,0,.35)}
+.sheet .row{display:flex;gap:8px}
+.sheet .row input{flex:1;min-width:0}
+.sheet .go{font-size:24px;align-self:stretch}
+#lobbyForm,#lobbyRoom{display:flex;flex-direction:column;gap:8px}
+#lobbyRoom[hidden],#lobbyForm[hidden]{display:none}
+#lobbyForm.invite #bCreate,#lobbyForm.invite .or{display:none}
+#lobbyForm.invite .row{flex-direction:column}
+.roomNo{font-size:13px;color:var(--ash)}
+.roomNo b{font-family:var(--disp);font-weight:400;font-size:44px;line-height:1;letter-spacing:.12em;color:var(--gold-hi);margin-left:8px;font-variant-numeric:tabular-nums}
+#lobbyWho{margin:0;font-size:13px;color:var(--gold)}
+
+/* ---------- 大招字幕 ---------- */
+#splash{--c:#e3b866;position:fixed;inset:0;z-index:60;display:none;place-items:center;pointer-events:none;overflow:hidden}
+#splash.on{display:grid}
+#splash .veil{position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(0,0,0,.5),rgba(0,0,0,.9));animation:fadeIn .2s ease-out both}
+#splash .band{position:absolute;left:-10%;right:-10%;top:50%;height:min(44vh,330px);margin-top:calc(min(44vh,330px) / -2);transform:skewY(-5deg);background:linear-gradient(90deg,transparent 0,color-mix(in srgb,var(--c) 70%,#000) 12%,#0a0604 50%,color-mix(in srgb,var(--c) 70%,#000) 88%,transparent 100%);box-shadow:0 0 0 2px var(--c),0 0 60px var(--c);animation:bandIn .28s cubic-bezier(.2,1.3,.4,1) both}
+#splash .band::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 46px,rgba(255,255,255,.07) 46px 48px);animation:streak .5s linear infinite}
+#splash .inner{position:relative;text-align:center}
+#splash .who{font-size:clamp(12px,2vw,16px);letter-spacing:.5em;color:var(--c);margin-bottom:.5em;animation:fadeIn .3s .1s both}
+#splash .chars{display:flex;justify-content:center;gap:.04em;font-family:var(--disp);font-size:min(22vw,26vh,190px);line-height:1.05;color:#fff;text-shadow:0 0 .08em #fff,0 0 .3em var(--c),0 0 .7em var(--c),.05em .06em 0 rgba(0,0,0,.9)}
+#splash .chars span{display:inline-block;opacity:0;animation:slam .3s cubic-bezier(.2,.8,.3,1.3) both}
+#splash .sub{margin-top:.8em;font-size:clamp(13px,2.4vw,20px);letter-spacing:.25em;color:#fff;animation:fadeIn .3s .7s both}
+#splash.out .inner{animation:zoomOut .24s ease-in both}
+#splash.out .veil,#splash.out .band{animation:fadeOut .24s ease-in both}
+#splash.mini .veil{background:radial-gradient(ellipse at center,rgba(0,0,0,.12),rgba(0,0,0,.5))}
+#splash.mini .band{height:min(22vh,170px);margin-top:calc(min(22vh,170px) / -2)}
+#splash.mini .chars{font-size:min(13vw,14vh,104px)}
+#splash.mini .chars span{animation-duration:.18s}
+#splash.mini .sub{margin-top:.5em;animation-delay:.22s}
+.front.q0{--rc:#8a7c68;border-color:#7a6a50;filter:saturate(.55)}
+@keyframes slam{0%{opacity:0;transform:scale(4.5) rotate(-14deg);filter:blur(10px)}55%{opacity:1;filter:blur(0)}75%{transform:scale(.92) rotate(2deg)}100%{opacity:1;transform:scale(1) rotate(0)}}
+@keyframes bandIn{from{transform:skewY(-5deg) scaleY(0)}to{transform:skewY(-5deg) scaleY(1)}}
+@keyframes streak{from{background-position:0 0}to{background-position:-96px 0}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes fadeOut{from{opacity:1}to{opacity:0}}
+@keyframes zoomOut{from{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(1.7)}}
+@media (prefers-reduced-motion:reduce){
+  #splash .chars span{animation:fadeIn .2s both}
+  #splash .band::after,.front.q4::after,.endBtn.pulse,#aim .line{animation:none}
+}
+</style>
+</head>
+<body>
+<div id="shaker">
+  <header class="top">
+    <div class="brand"><h1>乱斗楚河</h1><span class="tag">成语卡牌象棋</span></div>
+    <div class="tools">
+      <span id="netTag"></span>
+      <div class="seg" role="group" aria-label="对手">
+        <button type="button" id="mAi">打电脑</button><button type="button" id="mNet">联机对战</button>
+      </div>
+      <button type="button" class="btn" id="bSound">音效 开</button>
+      <button type="button" class="btn" id="bShake">震屏 开</button>
+      <button type="button" class="btn strong" id="bNew">新开一局</button>
+    </div>
+  </header>
+  <main class="main">
+    <section class="boardCol" id="boardCol">
+      <div class="plate op" id="plateOp"></div>
+      <div class="boardWrap">
+        <canvas id="cv" aria-label="象棋棋盘"></canvas>
+        <div id="hint"><span id="hintTxt"></span><button type="button" class="x" id="hintX">取消</button></div>
+        <div id="over"><div class="ttl" id="overTtl"></div><div class="sub2" id="overSub"></div><button type="button" class="go" id="bAgain">再来一局</button></div>
+      </div>
+      <div class="plate me" id="plateMe"></div>
+      <div id="emoMenu"></div>
+    </section>
+    <aside class="side" id="side">
+      <div class="desc" id="desc"></div>
+      <div class="log" id="log" aria-live="polite"></div>
+    </aside>
+  </main>
+  <div id="tint"></div>
+  <canvas id="fx"></canvas>
+</div>
+<div id="cards"></div>
+<svg id="aim" aria-hidden="true"><path class="glow"/><path class="line"/><polygon class="head"/></svg>
+<div id="pile"></div>
+<div id="flash"></div>
+<div id="splash"><div class="veil"></div><div class="band"></div><div class="inner"><div class="who"></div><div class="chars"></div><div class="sub"></div></div></div>
+<div id="lobby" class="modal" role="dialog" aria-modal="true" aria-labelledby="lobbyTtl">
+  <div class="sheet">
+    <h2 id="lobbyTtl">联机对战</h2>
+    <p class="msg" id="lobbyMsg"></p>
+    <div id="lobbyForm">
+      <label for="nick">你的名号</label>
+      <input id="nick" type="text" maxlength="8" autocomplete="off" placeholder="比如：楚霸王">
+      <button type="button" class="go" id="bCreate">开房间</button>
+      <div class="or">或者进同学开好的房间</div>
+      <div class="row">
+        <input id="roomCode" type="text" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4 位房间号" aria-label="房间号">
+        <button type="button" class="btn strong" id="bJoin">加入</button>
+      </div>
+    </div>
+    <div id="lobbyRoom" hidden>
+      <div class="roomNo">房间号<b id="roomNo"></b></div>
+      <input id="roomLink" type="text" readonly aria-label="邀请链接">
+      <button type="button" class="btn strong" id="bCopy">复制邀请链接</button>
+      <p id="lobbyWho"></p>
+    </div>
+    <button type="button" class="btn" id="bLobbyClose">不联机了，打电脑</button>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+
+/* ================= 基础 ================= */
+const COLS = 9, ROWS = 10, CELL = 64, MX = 48, MY = 48;
+const W = MX * 2 + CELL * 8, H = MY * 2 + CELL * 9;   // 棋盘逻辑尺寸 608 x 672
+const PR = 27, SPR = PR * 2 + 14, TAU = Math.PI * 2, CARD_R = 17.4 / 12.4, HAND_MAX = 8;
+const KAI = '"Kaiti SC","STKaiti","KaiTi","BiauKai",serif';
+let DF = { w: '900', fam: KAI };                       // 画布里的书法字体，网络字体到了再换
+const dfont = px => `${DF.w} ${px}px ${DF.fam}`;
+
+const $ = s => document.querySelector(s);
+const rand = (a, b) => a + Math.random() * (b - a);
+const randi = (a, b) => Math.floor(rand(a, b + 1));
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const lerp = (a, b, k) => a + (b - a) * k;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const sum = (a, f) => a.reduce((s, x) => s + f(x), 0);
+const best = (a, f) => { let b = null, bs = -Infinity; for (const x of a) { const s = f(x); if (s > bs) { bs = s; b = x; } } return b; };
+const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const easeOut = k => 1 - Math.pow(1 - k, 3);
+const easeIn = k => k * k * k;
+const easeInOut = k => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+const easeBack = k => { const c = 1.70158; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };
+
+// 谁在屏幕下方：自己。联机执黑时整盘翻过来画，逻辑坐标不变。
+let flip = false, me = 'r';
+const cx = c => MX + (flip ? 8 - c : c) * CELL, cy = r => MY + (flip ? 9 - r : r) * CELL;
+const isBottom = s => (s === 'r') !== flip;
+const opp = s => s === 'r' ? 'b' : 'r';
+const NAME = { r: '红方', b: '黑方' };
+const CH = {
+  r: { K: '帅', A: '仕', E: '相', H: '马', R: '车', C: '炮', P: '兵', L: '龙', Ke: '皇', Km: '猴' },
+  b: { K: '将', A: '士', E: '象', H: '马', R: '车', C: '炮', P: '卒', L: '龙', Ke: '皇', Km: '猴' },
+};
+const VAL = { K: 10000, L: 150, R: 90, C: 45, H: 40, E: 20, A: 20, P: 10 };
+const D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const D8 = [...D4, [1, 1], [1, -1], [-1, 1], [-1, -1]];
+
+// 规则用的随机数：每一步出招带一个种子，联机两边用同一个种子，算出来的结果就一样。特效的随机不走这里。
+let lseed = 1;
+function seedLogic(s) { lseed = (s >>> 0) || 1; }
+function lrand() {
+  lseed = (lseed + 0x6D2B79F5) | 0;
+  let t = Math.imul(lseed ^ (lseed >>> 15), 1 | lseed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+const lshuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(lrand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const lpick = a => a[Math.floor(lrand() * a.length)];
+const newSeed = () => ((Math.random() * 0x7fffffff) | 0) || 1;
+
+// 换局时所有还在等的动画立刻以 EPOCH 作废，演到一半的技能直接收场
+const EPOCH = Symbol('epoch');
+let epoch = 0;
+const pendingSleeps = new Set();
+const sleep = ms => new Promise((res, rej) => {
+  const w = { rej }; w.t = setTimeout(() => { pendingSleeps.delete(w); res(); }, ms); pendingSleeps.add(w);
+});
+window.addEventListener('unhandledrejection', e => { if (e.reason === EPOCH) e.preventDefault(); });
+// 所有出招（自己的、电脑的、对面传来的）排成一队，一个演完再演下一个
+let chain = Promise.resolve();
+function enqueue(fn) { const run = chain.then(fn).catch(e => { if (e !== EPOCH) console.error(e); }); chain = run; return run; }
+
+const shaker = $('#shaker'), cv = $('#cv'), g = cv.getContext('2d'), fxCv = $('#fx'), fg = fxCv.getContext('2d');
+const tintEl = $('#tint'), flashEl = $('#flash'), splashEl = $('#splash'), splashInner = $('#splash .inner');
+const plateOp = $('#plateOp'), plateMe = $('#plateMe'), descEl = $('#desc'), logEl = $('#log'), cardsEl = $('#cards'), pileEl = $('#pile');
+const hintEl = $('#hint'), hintTxt = $('#hintTxt'), hintX = $('#hintX'), overEl = $('#over'), emoMenu = $('#emoMenu');
+const boardWrap = $('.boardWrap'), boardCol = $('#boardCol'), sideEl = $('#side'), mainEl = $('.main'), topEl = $('.top'), lobbyEl = $('#lobby');
+const dpr = Math.min(2, window.devicePixelRatio || 1), fdpr = Math.min(1.5, dpr);
+cv.width = W * dpr; cv.height = H * dpr;
+const opt = { sound: true, shake: true, reduce: !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) };
+const ui = { wide: true, cw: 124, peek: 88 };
+const cfg = { mode: 'ai' };
+
+/* ================= 音效：全部用 WebAudio 现场合成 ================= */
+const A = { ctx: null, out: null, nb: null, unlocked: false };
+function actx() {
+  if (!opt.sound || !A.unlocked) return null;
+  try {
+    if (!A.ctx) {
+      const C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
+      A.ctx = new C();
+      const comp = A.ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 8;
+      A.out = A.ctx.createGain(); A.out.gain.value = .75; A.out.connect(comp); comp.connect(A.ctx.destination);
+      const n = A.ctx.sampleRate * 2; A.nb = A.ctx.createBuffer(1, n, A.ctx.sampleRate);
+      const d = A.nb.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    }
+    if (A.ctx.state === 'suspended') A.ctx.resume().catch(() => {});
+    return A.ctx;
+  } catch (e) { return null; }
+}
+function unlockAudio() { A.unlocked = true; actx(); }
+window.addEventListener('pointerdown', unlockAudio, true);
+window.addEventListener('keydown', unlockAudio, true);
+function env(gn, t0, d, v, a) {
+  gn.gain.setValueAtTime(.0001, t0); gn.gain.linearRampToValueAtTime(v, t0 + a);
+  gn.gain.exponentialRampToValueAtTime(.0001, t0 + Math.max(d, a + .02));
+}
+function tone(f, d, o = {}) {
+  const c = actx(); if (!c) return;
+  try {
+    const t0 = c.currentTime + (o.t || 0), osc = c.createOscillator(), gn = c.createGain();
+    osc.type = o.type || 'sine'; osc.frequency.setValueAtTime(f, t0);
+    if (o.to) osc.frequency.exponentialRampToValueAtTime(Math.max(1, o.to), t0 + d);
+    env(gn, t0, d, o.g ?? .3, o.a ?? .005);
+    osc.connect(gn); gn.connect(A.out); osc.start(t0); osc.stop(t0 + d + .05);
+  } catch (e) {}
+}
+function noise(d, o = {}) {
+  const c = actx(); if (!c) return;
+  try {
+    const t0 = c.currentTime + (o.t || 0), src = c.createBufferSource(), f = c.createBiquadFilter(), gn = c.createGain();
+    src.buffer = A.nb; src.loop = true; f.type = o.type || 'lowpass';
+    f.frequency.setValueAtTime(o.f || 1000, t0);
+    if (o.to) f.frequency.exponentialRampToValueAtTime(Math.max(10, o.to), t0 + d);
+    f.Q.value = o.q || .8; env(gn, t0, d, o.g ?? .3, o.a ?? .005);
+    src.connect(f); f.connect(gn); gn.connect(A.out); src.start(t0, Math.random() * 1.5); src.stop(t0 + d + .05);
+  } catch (e) {}
+}
+const sfx = {
+  select() { tone(660, .06, { type: 'triangle', g: .14 }); },
+  tick() { tone(1250, .035, { type: 'triangle', g: .07 }); },
+  move() { noise(.05, { type: 'bandpass', f: 1900, q: 1.5, g: .45 }); tone(240, .08, { to: 130, g: .35 }); },
+  cap() { noise(.12, { type: 'bandpass', f: 900, g: .6 }); tone(180, .22, { to: 55, g: .7 }); },
+  thud() { tone(130, .16, { to: 50, g: .7 }); noise(.07, { f: 700, g: .4 }); },
+  drum(v = 1) { tone(170, .38, { to: 42, g: .9 * v }); noise(.09, { f: 500, g: .5 * v }); },
+  boom(v = 1) { tone(95, 1.0 * v, { to: 24, g: 1 }); noise(.9 * v, { f: 900, to: 60, g: .9 }); noise(.2, { type: 'highpass', f: 2500, g: .22 }); },
+  gong() {
+    [[1, .5, 3], [1.48, .3, 2.4], [2.02, .25, 2], [2.74, .18, 1.6], [3.5, .12, 1.2], [4.3, .08, .9]]
+      .forEach(([m, v, d]) => tone(98 * m, d, { g: v, a: .01 }));
+    noise(.3, { type: 'bandpass', f: 700, q: .6, g: .3 });
+  },
+  whoosh() { noise(.45, { type: 'bandpass', f: 400, to: 2600, q: 1.2, g: .4, a: .2 }); },
+  wind() { noise(1.6, { type: 'bandpass', f: 500, to: 1500, g: .45, a: .6 }); noise(1.4, { type: 'bandpass', f: 1800, to: 700, q: 2, g: .2, a: .5, t: .2 }); },
+  slash() { noise(.22, { type: 'bandpass', f: 5000, to: 900, q: 2, g: .6 }); tone(1500, .18, { to: 260, type: 'triangle', g: .3 }); },
+  zap() { noise(.25, { type: 'highpass', f: 1800, g: .6 }); tone(1900, .2, { to: 70, type: 'sawtooth', g: .35 }); tone(80, .4, { to: 30, g: .7 }); },
+  thunder() { noise(1.6, { f: 300, to: 50, g: .9, a: .03 }); tone(60, 1.2, { to: 25, g: .6 }); },
+  arrow(t = 0) { noise(.16, { type: 'bandpass', f: 3500, to: 1500, q: 3, g: .22, t }); },
+  fire() { noise(.5, { type: 'bandpass', f: 900, to: 300, q: .7, g: .5, a: .05 }); for (let i = 0; i < 6; i++) noise(.03, { type: 'highpass', f: 3000, g: .25, t: Math.random() * .4 }); },
+  pop() { tone(420, .1, { to: 880, type: 'triangle', g: .3 }); },
+  pluck(f, t = 0, v = .3) { tone(f, .5, { type: 'triangle', g: v, t }); tone(f * 2, .3, { g: v * .4, t }); },
+  magic() { [523, 587, 659, 784, 880, 1047].forEach((f, i) => sfx.pluck(f, i * .06, .22)); },
+  win() { [392, 440, 523, 587, 659, 784, 880, 1047].forEach((f, i) => sfx.pluck(f, i * .11, .3)); sfx.gong(); },
+  wave() { noise(1.5, { f: 250, to: 1100, g: .8, a: .5 }); noise(1.0, { type: 'highpass', f: 3000, g: .15, a: .4, t: .4 }); },
+  clank() { [820, 1270, 1930, 2610].forEach(f => tone(f, .28, { type: 'square', g: .08 })); noise(.05, { type: 'highpass', f: 4000, g: .3 }); },
+  crash() { noise(.35, { type: 'highpass', f: 1500, g: .5 }); [1300, 1740, 2230].forEach(f => tone(f, .2, { type: 'triangle', g: .12 })); tone(140, .25, { to: 60, g: .5 }); },
+  charge() { tone(160, .5, { to: 900, type: 'sawtooth', g: .16, a: .3 }); noise(.5, { type: 'bandpass', f: 500, to: 4000, q: 2, g: .2, a: .35 }); },
+  whistle() { tone(1200, .5, { to: 300, g: .3 }); tone(300, .3, { to: 520, g: .25, t: .5 }); },
+  flute() { [440, 523, 587, 659, 587, 523, 440].forEach((f, i) => { tone(f, .42, { g: .22, a: .08, t: i * .2 }); tone(f * 1.005, .42, { g: .1, a: .08, t: i * .2 }); }); },
+  drain() { tone(900, .7, { to: 120, g: .3 }); noise(.7, { type: 'bandpass', f: 3000, to: 300, q: 3, g: .25 }); },
+  rumble() { noise(1.4, { f: 120, to: 320, g: 1, a: .3 }); tone(50, 1.4, { to: 85, g: .6, a: .3 }); },
+  bonk() { tone(300, .15, { to: 90, type: 'square', g: .25 }); tone(1200, .25, { type: 'triangle', g: .14, t: .05 }); },
+  fall() { tone(1400, .55, { to: 120, g: .25, a: .1 }); },
+  check() { tone(880, .12, { type: 'square', g: .13 }); tone(660, .2, { type: 'square', g: .13, t: .12 }); },
+  draw() { noise(.13, { type: 'bandpass', f: 2400, to: 5200, q: 1.2, g: .2, a: .03 }); },
+  cardPlay() { noise(.25, { type: 'bandpass', f: 600, to: 3000, g: .35, a: .1 }); tone(220, .3, { to: 440, type: 'triangle', g: .18 }); },
+  turn() { sfx.pluck(587, 0, .2); sfx.pluck(784, .09, .2); },
+  ice() { [2100, 2800, 3500].forEach((f, i) => tone(f, .22, { type: 'triangle', g: .09, t: i * .02 })); noise(.12, { type: 'highpass', f: 5000, g: .22 }); },
+  coin() { [1975, 2637, 3951].forEach(f => tone(f, .5, { g: .12 })); noise(.03, { type: 'highpass', f: 6000, g: .25 }); },
+  monkey() { for (let i = 0; i < 5; i++) tone(900 + (i % 2) * 500, .09, { to: 1500 - (i % 2) * 500, type: 'square', g: .1, t: i * .09 }); },
+  moo() { tone(150, .9, { to: 105, type: 'sawtooth', g: .3, a: .15 }); tone(300, .9, { to: 210, type: 'triangle', g: .14, a: .15 }); },
+  guqin() { [294, 392, 440, 349, 262].forEach((f, i) => sfx.pluck(f, i * .19, .3)); },
+  fanfare() { [392, 523, 659, 784].forEach((f, i) => { tone(f, .5, { type: 'sawtooth', g: .12, a: .03, t: i * .11 }); tone(f * 1.5, .5, { type: 'triangle', g: .08, a: .03, t: i * .11 }); }); tone(1047, .9, { type: 'sawtooth', g: .13, a: .03, t: .46 }); },
+  roar() {
+    const c = actx(); if (!c) return;
+    try {
+      const t0 = c.currentTime, o = c.createOscillator(), lfo = c.createOscillator(), lg = c.createGain(), trem = c.createGain(), f = c.createBiquadFilter(), gn = c.createGain();
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(115, t0); o.frequency.exponentialRampToValueAtTime(55, t0 + .9);
+      lfo.frequency.value = 31; lg.gain.value = .5; trem.gain.value = .6; f.type = 'lowpass'; f.frequency.value = 700;
+      env(gn, t0, .95, .5, .12);
+      lfo.connect(lg); lg.connect(trem.gain); o.connect(f); f.connect(trem); trem.connect(gn); gn.connect(A.out);
+      o.start(t0); lfo.start(t0); o.stop(t0 + 1); lfo.stop(t0 + 1);
+    } catch (e) {}
+    noise(.9, { type: 'bandpass', f: 400, q: .7, g: .35, a: .1 });
+  },
+};
+
+/* ================= 棋局状态 ================= */
+let B = [], S = null, uid = 1;
+const BACK = ['R', 'H', 'E', 'A', 'K', 'A', 'E', 'H', 'R'];
+
+function mk(side, type, r, c) {
+  return { id: uid++, side, type, r, c, x: cx(c), y: cy(r), scale: 1, sx: 1, rot: 0, alpha: 1, z: 0, frozen: 0, shield: 0, tired: false, dead: false, skinS: null, skinT: null, form: '', formT: 0, ice: 0, skinF: null };
+}
+function homeSlots(side) {
+  const base = side === 'r' ? 9 : 0, d = side === 'r' ? -1 : 1, o = [];
+  BACK.forEach((t, c) => o.push({ type: t, r: base, c }));
+  o.push({ type: 'C', r: base + 2 * d, c: 1 }, { type: 'C', r: base + 2 * d, c: 7 });
+  for (let c = 0; c < 9; c += 2) o.push({ type: 'P', r: base + 3 * d, c });
+  return o;
+}
+function put(p, r, c) { if (B[p.r][p.c] === p) B[p.r][p.c] = null; B[r][c] = p; p.r = r; p.c = c; }
+function removePiece(p) {
+  if (B[p.r][p.c] === p) B[p.r][p.c] = null;
+  p.dead = true;
+  if (S && S.sel === p) { S.sel = null; S.selMoves = []; }
+}
+const inB = (r, c) => r >= 0 && r < ROWS && c >= 0 && c < COLS;
+const all = () => { const a = []; for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { const p = B[r][c]; if (p) a.push(p); } return a; };
+const mine = s => all().filter(p => p.side === s);
+const foes = s => all().filter(p => p.side !== s);
+const king = s => all().find(p => p.side === s && p.type === 'K');
+const vuln = p => p.type !== 'K' && !p.shield;          // 将帅和"一夫当关"的棋子不吃技能
+const targets = s => foes(s).filter(vuln);
+const palace = (r, c) => (c < 3 || c > 5) ? 0 : (r <= 2 ? 1 : (r >= 7 ? 2 : 0));
+const cellsAround = (r, c) => { const a = []; for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) if (inB(r + dr, c + dc)) a.push([r + dr, c + dc]); return a; };
+const canAct = () => !!S && !S.busy && !S.winner && S.turn === me;
+function pname(side) {
+  const pl = (S && S.players && S.players[side]) || {};
+  if (cfg.mode === 'net') { const pr = net.peers[pl.seat]; return (pr && pr.name) || pl.name || NAME[side]; }
+  return pl.name || NAME[side];
+}
+
+/* ================= 走法 ================= */
+// noK：连走的追加步不准吃将
+function movesOf(p, noK) {
+  if (p.frozen > 0 || p.tired) return [];
+  const out = [], { r, c, side, type } = p;
+  const canTake = t => t.side !== side && !t.shield && !(noK && t.type === 'K');
+  const add = (rr, cc) => {            // 返回 true 表示这格是空的，可以继续滑
+    if (!inB(rr, cc)) return false;
+    const t = B[rr][cc];
+    if (!t) { out.push([rr, cc]); return true; }
+    if (canTake(t)) out.push([rr, cc]);
+    return false;
+  };
+  const slide = () => { for (const [dr, dc] of D4) { let rr = r + dr, cc = c + dc; while (add(rr, cc)) { rr += dr; cc += dc; } } };
+  const knight = leg => {
+    for (const [dr, dc] of [[2, 1], [2, -1], [-2, 1], [-2, -1], [1, 2], [1, -2], [-1, 2], [-1, -2]]) {
+      if (leg) {
+        const lr = r + (Math.abs(dr) === 2 ? dr / 2 : 0), lc = c + (Math.abs(dc) === 2 ? dc / 2 : 0);
+        if (!inB(lr, lc) || B[lr][lc]) continue;
+      }
+      add(r + dr, c + dc);
+    }
+  };
+  switch (type) {
+    case 'R': slide(); break;
+    case 'L': slide(); knight(false); break;        // 龙：车 + 不蹩腿的马
+    case 'H': knight(true); break;
+    case 'C':
+      for (const [dr, dc] of D4) {
+        let rr = r + dr, cc = c + dc;
+        while (inB(rr, cc) && !B[rr][cc]) { out.push([rr, cc]); rr += dr; cc += dc; }
+        rr += dr; cc += dc;
+        while (inB(rr, cc) && !B[rr][cc]) { rr += dr; cc += dc; }
+        if (inB(rr, cc) && canTake(B[rr][cc])) out.push([rr, cc]);
+      }
+      break;
+    case 'E':
+      for (const [dr, dc] of [[2, 2], [2, -2], [-2, 2], [-2, -2]]) {
+        const rr = r + dr, cc = c + dc;
+        if (!inB(rr, cc) || B[r + dr / 2][c + dc / 2]) continue;
+        if ((r <= 4) !== (rr <= 4)) continue;       // 不过河
+        add(rr, cc);
+      }
+      break;
+    case 'A': {
+      const pz = palace(r, c);
+      for (const [dr, dc] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+        const rr = r + dr, cc = c + dc;
+        if (pz && palace(rr, cc) !== pz) continue;
+        add(rr, cc);
+      }
+      break;
+    }
+    case 'K': {
+      if (p.form === 'e') { slide(); knight(false); break; }                               // 黄袍加身：皇，车 + 马，九宫关不住
+      if (p.form === 'm') { for (const [dr, dc] of D8) add(r + dr, c + dc); break; }       // 沐猴而冠：猴，八方各一格，不会飞将
+      const pz = palace(r, c);                      // 在九宫里就不能出去；被拖出去了就随便走
+      for (const [dr, dc] of D4) {
+        const rr = r + dr, cc = c + dc;
+        if (pz && palace(rr, cc) !== pz) continue;
+        add(rr, cc);
+      }
+      if (!noK) for (const dr of [1, -1]) {         // 对脸飞将
+        let rr = r + dr;
+        while (inB(rr, c) && !B[rr][c]) rr += dr;
+        if (inB(rr, c)) { const t = B[rr][c]; if (t.type === 'K' && t.side !== side && !t.shield) out.push([rr, c]); }
+      }
+      break;
+    }
+    case 'P': {
+      const d = side === 'r' ? -1 : 1;
+      add(r + d, c);
+      if (side === 'r' ? r <= 4 : r >= 5) { add(r, c + 1); add(r, c - 1); }
+      break;
+    }
+  }
+  return out;
+}
+function attackedBy(side) {
+  const set = new Set();
+  for (const p of mine(side)) for (const [r, c] of movesOf(p)) set.add(r * 9 + c);
+  return set;
+}
+
+/* ================= 动画底座：补间、粒子、特效、残影 ================= */
+const view = { shake: 0, shaking: false, rot: 0, zoom: 1, freeze: 0 };
+const tweens = [], parts = [], fxs = [], ghosts = [];
+let clock = 0;
+
+function tween(o, props, dur, ease = easeOut) {
+  return new Promise((res, rej) => {
+    const from = {}; for (const k in props) from[k] = o[k];
+    tweens.push({ o, from, props, dur, t: 0, ease, res, rej });
+  });
+}
+function updTweens(dt) {
+  for (let i = tweens.length - 1; i >= 0; i--) {
+    const w = tweens[i]; w.t += dt;
+    const k = Math.min(1, w.t / w.dur), e = w.ease(k);
+    for (const p in w.props) w.o[p] = lerp(w.from[p], w.props[p], e);
+    if (k >= 1) { tweens.splice(i, 1); w.res(); }
+  }
+}
+function shake(n) { if (opt.shake) view.shake = Math.max(view.shake, n); }
+function kick(z) { if (opt.shake) view.zoom = 1 + z; }
+function hitstop(s) { view.freeze = Math.max(view.freeze, s); }
+function flash(col = '#fff', a = .6, ms = 200) {
+  const k = (opt.shake && !opt.reduce) ? 1 : .25;
+  flashEl.style.background = col;
+  if (flashEl.animate) flashEl.animate([{ opacity: a * k }, { opacity: 0 }], { duration: ms, easing: 'ease-out' });
+}
+function setTint(col, a) {
+  if (!col) { tintEl.style.opacity = 0; return; }
+  tintEl.style.background = col; tintEl.style.opacity = a;
+}
+function updShake(dt) {
+  if (view.shake > .4) {
+    const m = view.shake * (opt.reduce ? .3 : 1);
+    const tr = `translate(${((Math.random() * 2 - 1) * m).toFixed(1)}px,${((Math.random() * 2 - 1) * m).toFixed(1)}px)`;
+    shaker.style.transform = tr; splashInner.style.transform = tr;
+    view.shake *= Math.exp(-dt * 7.5); view.shaking = true;
+  } else if (view.shaking) {
+    view.shake = 0; view.shaking = false; shaker.style.transform = ''; splashInner.style.transform = '';
+  }
+}
+
+// 粒子：shape = c 圆 / r 碎片 / s 火花线 / leaf 叶片 / t 文字 / ring 冲击环
+function P(o) {
+  if (parts.length > 2600) return;
+  parts.push({ x: 0, y: 0, vx: 0, vy: 0, g: 0, drag: 0, life: 1, t: -(o.delay || 0), size: 4, end: 0, color: '#fff', shape: 'c', rot: 0, vr: 0, add: true, ...o });
+}
+function updParts(dt) {
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const p = parts[i]; p.t += dt;
+    if (p.t < 0) continue;
+    if (p.t >= p.life) { parts[i] = parts[parts.length - 1]; parts.pop(); continue; }
+    p.vy += p.g * dt;
+    if (p.drag) { const k = Math.exp(-p.drag * dt); p.vx *= k; p.vy *= k; }
+    p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+  }
+}
+function drawParts(c) {
+  let add = null;
+  for (const p of parts) {
+    if (p.t < 0) continue;
+    const k = p.t / p.life, a = (p.fade === 'late' ? Math.min(1, (1 - k) * 3) : 1 - k) * (p.alpha ?? 1), s = p.size * lerp(1, p.end, k);
+    if (p.add !== add) { c.globalCompositeOperation = p.add ? 'lighter' : 'source-over'; add = p.add; }
+    c.globalAlpha = Math.max(0, a); c.fillStyle = p.color;
+    switch (p.shape) {
+      case 'c': c.beginPath(); c.arc(p.x, p.y, Math.max(.1, s), 0, TAU); c.fill(); break;
+      case 'r': c.save(); c.translate(p.x, p.y); c.rotate(p.rot); c.fillRect(-s, -s * .6, s * 2, s * 1.2); c.restore(); break;
+      case 's': {
+        const v = Math.hypot(p.vx, p.vy) || 1, L = Math.min(40, v * .05) + p.size;
+        c.strokeStyle = p.color; c.lineWidth = Math.max(.6, p.size * .6); c.beginPath();
+        c.moveTo(p.x, p.y); c.lineTo(p.x - p.vx / v * L, p.y - p.vy / v * L); c.stroke(); break;
+      }
+      case 'leaf': c.save(); c.translate(p.x, p.y); c.rotate(p.rot); c.beginPath(); c.ellipse(0, 0, Math.max(.1, s), Math.max(.1, s * .42), 0, 0, TAU); c.fill(); c.restore(); break;
+      case 't':
+        c.save(); c.translate(p.x, p.y); c.font = dfont(Math.max(1, s)); c.textAlign = 'center'; c.textBaseline = 'middle';
+        if (!p.add) { c.lineWidth = 5; c.strokeStyle = 'rgba(0,0,0,.85)'; c.lineJoin = 'round'; c.strokeText(p.text, 0, 0); }
+        c.fillText(p.text, 0, 0); c.restore(); break;
+      case 'ring': c.strokeStyle = p.color; c.lineWidth = p.lw || 4; c.beginPath(); c.arc(p.x, p.y, lerp(p.size, p.r2, easeOut(k)), 0, TAU); c.stroke(); break;
+    }
+  }
+  c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+}
+function burst(x, y, o = {}) {
+  const n = o.n || 20, spd = o.spd || [60, 300], life = o.life || [.4, .8], size = o.size || [2, 5];
+  for (let i = 0; i < n; i++) {
+    const a = rand(0, TAU), v = rand(spd[0], spd[1]);
+    P({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: o.g ?? 0, drag: o.drag ?? 1.5, life: rand(life[0], life[1]), size: rand(size[0], size[1]), color: pick(o.colors || ['#fff']), shape: o.shape || 'c', rot: rand(0, 6), vr: rand(-10, 10), add: o.add ?? true, end: o.end ?? 0 });
+  }
+}
+function ring(x, y, color, r2, life = .4, lw = 4) { P({ x, y, shape: 'ring', size: 8, r2, color, life, lw }); }
+function floatText(x, y, text, color = '#fff', size = 30) { P({ x, y, vy: -46, life: 1.4, size, end: 1, color, shape: 't', text, add: false, fade: 'late' }); }
+function bigChar(x, y, text, color) { P({ x, y, vy: -60, life: 1.1, size: 60, end: 4.5, color, shape: 't', text }); }
+function smoke(x, y, cols = ['#6a4a8a', '#2a1a3a', '#9a7ac0'], n = 26) {
+  for (let i = 0; i < n; i++) {
+    const a = rand(0, TAU), v = rand(20, 140);
+    P({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, drag: 2, life: rand(.5, 1), size: rand(8, 20), end: 1.8, color: pick(cols), add: false, alpha: .6 });
+  }
+}
+const dust = (x, y, n = 12) => smoke(x, y, ['#c8b28a', '#8a7454', '#e0d0b0'], n);
+
+// 自绘特效：{delay, life, draw(ctx,t), upd(t,dt), end(), under}；under 的画在棋子下面
+function addFx(o) { const f = { t: -(o.delay || 0), life: 1, under: false, ...o }; fxs.push(f); return f; }
+function updFx(dt) {
+  for (let i = fxs.length - 1; i >= 0; i--) {
+    const f = fxs[i]; f.t += dt;
+    if (f.t >= 0 && f.upd) f.upd(f.t, dt);
+    if (f.t >= f.life) { fxs.splice(i, 1); if (f.end) f.end(); }
+  }
+}
+function ghost(p, o) { ghosts.push({ side: p.side, type: p.type, x: p.x, y: p.y, vx: 0, vy: 0, g: 0, rot: 0, vr: 0, t: 0, life: 1, clip: 0, ...o }); }
+function updGhosts(dt) {
+  for (let i = ghosts.length - 1; i >= 0; i--) {
+    const q = ghosts[i]; q.t += dt; q.vy += q.g * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.rot += q.vr * dt;
+    if (q.t >= q.life) ghosts.splice(i, 1);
+  }
+}
+function drawGhost(c, q) {
+  const k = q.t / q.life;
+  c.save(); c.translate(q.x, q.y); c.rotate(q.rot); c.globalAlpha = Math.max(0, Math.min(1, (1 - k) * 2.5));
+  if (q.clip) { c.beginPath(); c.rect(q.clip < 0 ? -SPR / 2 : 0, -SPR / 2, SPR / 2, SPR); c.clip(); }
+  c.drawImage(sprite(q.side, q.type), -SPR / 2, -SPR / 2, SPR, SPR);
+  c.restore();
+}
+
+/* ---------- 具体特效零件 ---------- */
+const geo = { ox: 0, oy: 0, sc: 1, w: 0, h: 0 };
+function measure() {
+  const sr = shaker.getBoundingClientRect(), br = cv.getBoundingClientRect();
+  geo.ox = br.left - sr.left; geo.oy = br.top - sr.top; geo.sc = (br.width / W) || 1;
+  const w = Math.ceil(sr.width), h = Math.ceil(sr.height);
+  if (w !== geo.w || h !== geo.h) { geo.w = w; geo.h = h; fxCv.width = Math.max(1, Math.round(w * fdpr)); fxCv.height = Math.max(1, Math.round(h * fdpr)); }
+}
+// 整个页面在棋盘坐标系里的范围，给"铺满全屏"的特效用
+const bounds = () => ({ x0: -geo.ox / geo.sc, y0: -geo.oy / geo.sc, x1: (geo.w - geo.ox) / geo.sc, y1: (geo.h - geo.oy) / geo.sc });
+
+function killFx(p, kind = 'shatter', o = {}) {
+  const x = p.x, y = p.y;
+  const col = p.side === 'r' ? ['#ff5a4a', '#ffb347', '#ffe2a6', '#c8201c'] : ['#9fc4e6', '#e8f1ff', '#5d6b7a', '#232a33'];
+  switch (kind) {
+    case 'burn':
+      burst(x, y, { n: 18, colors: ['#ff3b00', '#ffc400', '#ff7a00'], spd: [40, 220], life: [.4, .9], size: [4, 10], g: -260 });
+      smoke(x, y, ['#222', '#444', '#111'], 10); ghost(p, { life: .5, vy: -20 }); break;
+    case 'zap':
+      burst(x, y, { n: 30, colors: ['#fff', '#bfe0ff', '#7ab8ff'], spd: [150, 620], life: [.2, .55], size: [2, 4], shape: 's', drag: 3 });
+      ring(x, y, '#bfe0ff', 80, .3); break;
+    case 'fly':
+      ghost(p, { life: 1.3, vx: o.vx ?? rand(-300, 300), vy: o.vy ?? rand(-900, -600), g: 1400, vr: rand(-16, 16) });
+      burst(x, y, { n: 12, colors: col, spd: [60, 260], life: [.3, .6] }); break;
+    case 'split':
+      ghost(p, { life: .9, vx: -rand(160, 300), vy: rand(-200, -60), g: 900, vr: -rand(3, 8), clip: -1 });
+      ghost(p, { life: .9, vx: rand(160, 300), vy: rand(-200, -60), g: 900, vr: rand(3, 8), clip: 1 });
+      burst(x, y, { n: 14, colors: ['#b8ffb0', '#fff', '#58d26a'], spd: [80, 300], life: [.3, .6], shape: 's' }); break;
+    default:
+      burst(x, y, { n: 26, colors: col, spd: [80, 430], life: [.4, .95], size: [3, 8], shape: 'r', g: 700, add: false, end: .4 });
+      burst(x, y, { n: 10, colors: ['#fff', '#ffe2a6'], spd: [100, 380], life: [.2, .45], size: [2, 4], shape: 's' });
+      ring(x, y, '#fff', 70, .32);
+  }
+}
+function kill(p, kind, o) { if (p.dead) return; removePiece(p); killFx(p, kind, o); }
+// 变身、叛变：规则上立刻生效，画面上先保留旧模样（skin），转到一半再换
+async function morph(p, type, color = '#fff') {
+  p.skinT = p.type; p.type = type; sfx.pop();
+  await tween(p, { scale: 0, rot: p.rot + Math.PI }, .16, easeIn);
+  p.skinT = null; p.rot = 0;
+  burst(p.x, p.y, { n: 14, colors: [color, '#fff'], spd: [60, 260], life: [.3, .6], size: [2, 5] });
+  await tween(p, { scale: 1 }, .22, easeBack);
+}
+async function convert(p, side) {
+  p.skinS = p.side; p.side = side; sfx.whoosh();
+  await tween(p, { sx: 0 }, .15, easeIn);
+  p.skinS = null;
+  burst(p.x, p.y, { n: 18, colors: side === 'r' ? ['#ff7a66', '#ffd76a'] : ['#a9cbea', '#fff'], spd: [60, 280], life: [.3, .7] });
+  await tween(p, { sx: 1 }, .2, easeBack);
+  ring(p.x, p.y, side === 'r' ? '#ff7a66' : '#a9cbea', 70, .4);
+}
+// 将帅变身：棋子还是将帅（吃掉照样算赢），只是换了形态。form：'' 原样 / 'e' 皇 / 'm' 猴；turns 为 0 表示永久
+async function reform(p, form, turns, color = '#fff') {
+  p.skinF = p.form; p.form = form; p.formT = turns; sfx.pop();
+  await tween(p, { scale: 0, rot: p.rot + Math.PI }, .16, easeIn);
+  p.skinF = null; p.rot = 0;
+  burst(p.x, p.y, { n: 18, colors: [color, '#fff'], spd: [60, 300], life: [.3, .7], size: [2, 5] });
+  await tween(p, { scale: 1 }, .22, easeBack);
+}
+function bolt(x0, y0, x1, y1, col = '#bfe0ff') {
+  const jag = (ax, ay, bx, by, dev) => {
+    const pts = [[ax, ay]], n = Math.max(4, Math.floor(Math.hypot(bx - ax, by - ay) / 26));
+    for (let i = 1; i < n; i++) { const k = i / n; pts.push([lerp(ax, bx, k) + rand(-dev, dev), lerp(ay, by, k) + rand(-dev, dev)]); }
+    pts.push([bx, by]); return pts;
+  };
+  const main = jag(x0, y0, x1, y1, 22), brs = [];
+  for (let i = 0; i < 2; i++) { const p = main[randi(1, main.length - 2)]; brs.push(jag(p[0], p[1], p[0] + rand(-120, 120), p[1] + rand(40, 140), 14)); }
+  const path = (c, pts) => { c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]); c.stroke(); };
+  addFx({ life: .32, draw(c, t) {
+    const a = 1 - t / .32;
+    c.globalCompositeOperation = 'lighter'; c.lineJoin = 'round'; c.shadowColor = col; c.shadowBlur = 24;
+    c.strokeStyle = `rgba(190,225,255,${a})`; c.lineWidth = 9 * a + 1; path(c, main);
+    c.lineWidth = 3 * a + .5; brs.forEach(b => path(c, b));
+    c.strokeStyle = `rgba(255,255,255,${a})`; c.lineWidth = 3 * a + .5; path(c, main);
+  } });
+}
+function pillar(x, y, col, life = .6, w = 46) {
+  const vb = bounds();
+  addFx({ life, draw(c, t) {
+    const k = t / life, a = Math.sin(Math.PI * Math.min(1, k * 1.2)) * (1 - k * .3), ww = w * (1 - k * .5);
+    c.globalCompositeOperation = 'lighter'; c.globalAlpha = Math.max(0, a);
+    const gr = c.createLinearGradient(x - ww, 0, x + ww, 0);
+    gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(.5, col); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = gr; c.fillRect(x - ww, vb.y0, ww * 2, y - vb.y0 + 10);
+    c.fillStyle = '#fff'; c.fillRect(x - ww * .12, vb.y0, ww * .24, y - vb.y0 + 10);
+  } });
+}
+function flame(x, y, dur = .9) {
+  addFx({ life: dur, draw() {}, upd(t, dt) {
+    for (let i = 0; i < dt * 110; i++) P({ x: x + rand(-16, 16), y: y + rand(-6, 12), vx: rand(-30, 30), vy: rand(-220, -70), life: rand(.35, .75), size: rand(6, 15), end: .1, color: pick(['#ff3b00', '#ff7a00', '#ffc400', '#ff5a00']) });
+    if (Math.random() < dt * 14) P({ x: x + rand(-14, 14), y, vx: rand(-60, 60), vy: rand(-420, -200), life: rand(.5, 1), size: rand(1.5, 3), end: 1, color: '#ffe9a0', shape: 's' });
+  } });
+}
+function arrow(tx, ty, delay) {       // 纯装饰，不结算
+  const sx = tx - rand(180, 260), sy = ty - rand(620, 760), ang = Math.atan2(ty - sy, tx - sx), D = .3;
+  addFx({ delay, life: D + .7, hit: false,
+    upd(t) {
+      if (this.hit || t < D) return;
+      this.hit = true; burst(tx, ty, { n: 4, colors: ['#c8b28a'], spd: [20, 90], life: [.2, .4], size: [2, 4], add: false });
+    },
+    draw(c, t) {
+      const k = Math.min(1, t / D), x = lerp(sx, tx, k), y = lerp(sy, ty, k);
+      c.globalAlpha = t < D ? 1 : Math.max(0, 1 - (t - D) / .7); c.translate(x, y); c.rotate(ang);
+      if (t < D) { c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(-46, 0); c.lineTo(-150, 0); c.stroke(); }
+      c.strokeStyle = '#e8d8b0'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(-46, 0); c.lineTo(0, 0); c.stroke();
+      c.fillStyle = '#fff'; c.beginPath(); c.moveTo(5, 0); c.lineTo(-8, -4.5); c.lineTo(-8, 4.5); c.closePath(); c.fill();
+      c.strokeStyle = '#ff5a4a'; c.lineWidth = 2; c.beginPath(); c.moveTo(-46, 0); c.lineTo(-55, -5); c.moveTo(-46, 0); c.lineTo(-55, 5); c.stroke();
+    } });
+}
+function rockFx(X, Y) {
+  const R = CELL * 1.55, pts = [], FALL = .5;
+  for (let i = 0; i < 14; i++) { const a = i / 14 * TAU; pts.push([Math.cos(a) * R * rand(.82, 1.05), Math.sin(a) * R * rand(.82, 1.05)]); }
+  addFx({ under: true, life: FALL, draw(c, t) {
+    const k = t / FALL; c.fillStyle = `rgba(0,0,0,${.15 + .45 * k})`;
+    c.beginPath(); c.arc(X, Y, R * (.4 + .6 * k), 0, TAU); c.fill();
+  } });
+  addFx({ life: FALL + .75, draw(c, t) {
+    const k = Math.min(1, t / FALL), e = k * k * k, y = lerp(Y - 1000, Y, e), s = lerp(1.9, 1, e);
+    c.globalAlpha = t > FALL + .4 ? Math.max(0, 1 - (t - FALL - .4) / .35) : 1;
+    c.translate(X, y); c.scale(s, s);
+    const gr = c.createRadialGradient(-R * .3, -R * .4, R * .1, 0, 0, R * 1.1);
+    gr.addColorStop(0, '#b9b3a6'); gr.addColorStop(.6, '#6f6a60'); gr.addColorStop(1, '#35322c');
+    c.fillStyle = gr; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.fill();
+    c.strokeStyle = '#1c1a17'; c.lineWidth = 3; c.stroke();
+    c.strokeStyle = 'rgba(20,18,15,.6)'; c.lineWidth = 2; c.beginPath();
+    c.moveTo(-R * .5, -R * .2); c.lineTo(-R * .1, R * .1); c.lineTo(-R * .3, R * .5);
+    c.moveTo(R * .2, -R * .6); c.lineTo(R * .4, -R * .1); c.lineTo(R * .1, R * .3); c.stroke();
+    c.fillStyle = 'rgba(20,16,12,.85)'; c.font = dfont(R * .62); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('泰山', 0, 0);
+  } });
+}
+function cracks(X, Y, R = 150) {
+  const lines = [];
+  for (let i = 0; i < 9; i++) {
+    const a = i / 9 * TAU + rand(-.2, .2), pts = [[X, Y]]; let r = 0;
+    while (r < R) { r += rand(18, 40); pts.push([X + Math.cos(a) * r + rand(-9, 9), Y + Math.sin(a) * r + rand(-9, 9)]); }
+    lines.push(pts);
+  }
+  addFx({ under: true, life: 3.5, draw(c, t) {
+    c.globalAlpha = Math.min(1, (3.5 - t) / 1.5) * .85; c.strokeStyle = '#0a0705'; c.lineWidth = 3; c.lineJoin = 'round';
+    for (const pts of lines) { c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]); c.stroke(); }
+  } });
+}
+function waveFx(up) {                  // up：浪从屏幕下方往上推
+  const vb = bounds(), y0 = up ? H + 160 : -160, y1 = up ? -260 : H + 260, L = 1.05, dir = up ? 1 : -1;
+  addFx({ life: L,
+    draw(c, t) {
+      const y = lerp(y0, y1, t / L);
+      c.globalCompositeOperation = 'lighter';
+      const gr = c.createLinearGradient(0, y, 0, y + dir * 280);
+      gr.addColorStop(0, 'rgba(210,240,255,.95)'); gr.addColorStop(.12, 'rgba(60,160,255,.7)'); gr.addColorStop(1, 'rgba(10,60,160,0)');
+      c.fillStyle = gr; c.beginPath(); c.moveTo(vb.x0, y + dir * 280);
+      for (let x = vb.x0; x <= vb.x1 + 20; x += 20) c.lineTo(x, y + Math.sin(x * .03 + t * 14) * 14 + Math.sin(x * .011 - t * 9) * 10);
+      c.lineTo(vb.x1, y + dir * 280); c.closePath(); c.fill();
+    },
+    upd(t, dt) {
+      const y = lerp(y0, y1, t / L);
+      for (let i = 0; i < dt * 260; i++) P({ x: rand(-40, W + 40), y: y + rand(-10, 10), vx: rand(-60, 60), vy: -dir * rand(60, 260), life: rand(.3, .7), size: rand(2, 6), color: pick(['#fff', '#bfe6ff', '#7ac4ff']) });
+    } });
+}
+function slashFx(x0, y0, x1, y1, col, D = .22) {
+  const ang = Math.atan2(y1 - y0, x1 - x0), len = Math.hypot(x1 - x0, y1 - y0);
+  addFx({ life: D + .45,
+    draw(c, t) {
+      const k = Math.min(1, t / D), a = t < D ? 1 : Math.max(0, 1 - (t - D) / .45), h = len * k, w = 34 * a + 2;
+      c.translate(x0, y0); c.rotate(ang); c.globalCompositeOperation = 'lighter'; c.globalAlpha = a;
+      const gr = c.createLinearGradient(0, -w, 0, w);
+      gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(.5, col); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = gr; c.fillRect(0, -w, h, w * 2);
+      c.fillStyle = '#fff'; c.fillRect(0, -3 * a - 1, h, 6 * a + 2);
+      if (k < 1) { c.strokeStyle = '#fff'; c.lineWidth = 12; c.lineCap = 'round'; c.shadowColor = col; c.shadowBlur = 30; c.beginPath(); c.arc(h - 60, 0, 90, -.75, .75); c.stroke(); }
+    },
+    upd(t) {
+      if (t >= D) return;
+      const k = t / D, hx = x0 + Math.cos(ang) * len * k, hy = y0 + Math.sin(ang) * len * k;
+      for (let i = 0; i < 5; i++) P({ x: hx, y: hy, vx: rand(-220, 220), vy: rand(-220, 220), life: rand(.2, .5), size: rand(2, 4), end: 1, color: pick(['#fff', col]), shape: 's' });
+    } });
+}
+function orb(x0, y0, x1, y1, delay, col = '#ffc857') {
+  const mx = (x0 + x1) / 2 + rand(-160, 160), my = (y0 + y1) / 2 + rand(-80, 80), D = .6;
+  addFx({ delay, life: D,
+    draw(c, t) {
+      const k = easeInOut(t / D), u = 1 - k, x = u * u * x0 + 2 * u * k * mx + k * k * x1, y = u * u * y0 + 2 * u * k * my + k * k * y1;
+      c.globalCompositeOperation = 'lighter'; c.fillStyle = col; c.shadowColor = col; c.shadowBlur = 16;
+      c.beginPath(); c.arc(x, y, 6, 0, TAU); c.fill();
+      c.fillStyle = '#fff'; c.beginPath(); c.arc(x, y, 2.5, 0, TAU); c.fill();
+    },
+    end() { ring(x1, y1, col, 36, .25, 3); } });
+}
+function inkCircle(X, Y, R) {
+  const D = .4, L = 1.6;
+  addFx({ life: L, draw(c, t) {
+    const e = easeOut(Math.min(1, t / D));
+    c.globalAlpha = t < L - .5 ? 1 : Math.max(0, (L - t) / .5); c.lineCap = 'round';
+    c.strokeStyle = '#0b0b12'; c.lineWidth = 13; c.shadowColor = '#7aa8ff'; c.shadowBlur = 22;
+    c.beginPath(); c.arc(X, Y, R, -1.6, -1.6 + TAU * e); c.stroke();
+    c.shadowBlur = 0; c.strokeStyle = 'rgba(150,190,255,.9)'; c.lineWidth = 2.5;
+    c.beginPath(); c.arc(X, Y, R, -1.6, -1.6 + TAU * e); c.stroke();
+  } });
+}
+function claws(X, Y) {
+  addFx({ life: .55, draw(c, t) {
+    const k = Math.min(1, t / .16);
+    c.globalCompositeOperation = 'lighter'; c.globalAlpha = Math.max(0, 1 - Math.max(0, (t - .22) / .33));
+    c.strokeStyle = '#ffb040'; c.shadowColor = '#ff5a00'; c.shadowBlur = 18; c.lineCap = 'round'; c.lineWidth = 7;
+    for (let i = -1; i <= 1; i++) { const ox = i * 28; c.beginPath(); c.moveTo(X + ox + 55, Y - 75); c.lineTo(X + ox + 55 - 110 * k, Y - 75 + 150 * k); c.stroke(); }
+  } });
+}
+
+/* ================= 棋盘绘制 ================= */
+const sprites = {};
+function sprite(side, type) {
+  const key = side + type; if (sprites[key]) return sprites[key];
+  const s = document.createElement('canvas'); s.width = s.height = SPR * 2;
+  const c = s.getContext('2d'); c.scale(2, 2); c.translate(SPR / 2, SPR / 2);
+  const red = side === 'r', M = type === 'Km', L = type === 'L' || type === 'Ke';   // 龙和皇是金身，外圈用红蓝分敌我
+  c.fillStyle = 'rgba(0,0,0,.5)'; c.beginPath(); c.arc(1.5, 4, PR + 1, 0, TAU); c.fill();
+  const gr = c.createRadialGradient(-9, -11, 3, 0, 0, PR + 2);
+  if (L) { gr.addColorStop(0, '#fff6c8'); gr.addColorStop(.6, '#e0a82e'); gr.addColorStop(1, '#8a5a0c'); }
+  else if (M) { gr.addColorStop(0, '#e8b47a'); gr.addColorStop(.55, '#9a6230'); gr.addColorStop(1, '#3e240e'); }
+  else if (red) { gr.addColorStop(0, '#ff6f5a'); gr.addColorStop(.55, '#c2201c'); gr.addColorStop(1, '#6a0c0c'); }
+  else { gr.addColorStop(0, '#62707f'); gr.addColorStop(.55, '#232a33'); gr.addColorStop(1, '#0b0e12'); }
+  c.fillStyle = gr; c.beginPath(); c.arc(0, 0, PR, 0, TAU); c.fill();
+  c.strokeStyle = L ? (red ? '#ff4a36' : '#4a9cff') : red ? '#ffcf7a' : '#a9cbea'; c.lineWidth = L ? 3.4 : 2.2; c.beginPath(); c.arc(0, 0, PR - (L ? 1.8 : 1.2), 0, TAU); c.stroke();
+  if (L) c.strokeStyle = '#fff6c8';
+  c.globalAlpha = .55; c.lineWidth = 1; c.beginPath(); c.arc(0, 0, PR - 6.5, 0, TAU); c.stroke(); c.globalAlpha = 1;
+  c.font = dfont(31); c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillStyle = 'rgba(0,0,0,.55)'; c.fillText(CH[side][type], 1, 3.5);
+  c.fillStyle = L ? (red ? '#7a1206' : '#0a2a66') : M ? '#fff3d8' : red ? '#ffe9b0' : '#dcefff'; c.fillText(CH[side][type], 0, 2);
+  return sprites[key] = s;
+}
+function buildBoard() {
+  const b = document.createElement('canvas'); b.width = W * dpr; b.height = H * dpr;
+  const c = b.getContext('2d'); c.scale(dpr, dpr);
+  const bg = c.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, '#3b2a1b'); bg.addColorStop(.5, '#261a11'); bg.addColorStop(1, '#34241a');
+  c.fillStyle = bg; c.fillRect(0, 0, W, H);
+  for (let i = 0; i < 90; i++) {     // 木纹
+    c.strokeStyle = `rgba(${Math.random() < .5 ? '255,220,170' : '0,0,0'},${rand(.02, .06)})`; c.lineWidth = rand(.5, 2);
+    const y = rand(0, H); c.beginPath(); c.moveTo(0, y); c.bezierCurveTo(W * .3, y + rand(-14, 14), W * .7, y + rand(-14, 14), W, y + rand(-10, 10)); c.stroke();
+  }
+  const vg = c.createRadialGradient(W / 2, H / 2, H * .25, W / 2, H / 2, H * .75);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.45)'); c.fillStyle = vg; c.fillRect(0, 0, W, H);
+  const x0 = MX, x1 = MX + CELL * 8, y0 = MY, y1 = MY + CELL * 9, gx = i => MX + i * CELL, gy = i => MY + i * CELL;
+  c.strokeStyle = 'rgba(227,184,102,.95)'; c.lineWidth = 3; c.strokeRect(x0 - 9, y0 - 9, x1 - x0 + 18, y1 - y0 + 18);
+  c.lineWidth = 1.3; c.strokeStyle = 'rgba(227,184,102,.72)'; c.beginPath();
+  for (let r = 0; r < ROWS; r++) { c.moveTo(x0, gy(r)); c.lineTo(x1, gy(r)); }
+  for (let col = 0; col < COLS; col++) {
+    if (col === 0 || col === 8) { c.moveTo(gx(col), y0); c.lineTo(gx(col), y1); }
+    else { c.moveTo(gx(col), y0); c.lineTo(gx(col), gy(4)); c.moveTo(gx(col), gy(5)); c.lineTo(gx(col), y1); }
+  }
+  for (const r of [0, 7]) { c.moveTo(gx(3), gy(r)); c.lineTo(gx(5), gy(r + 2)); c.moveTo(gx(5), gy(r)); c.lineTo(gx(3), gy(r + 2)); }
+  c.stroke();
+  const star = (r, col) => {
+    const x = gx(col), y = gy(r), d = 5, l = 11; c.beginPath();
+    for (const sx of [-1, 1]) {
+      if ((sx < 0 && col === 0) || (sx > 0 && col === 8)) continue;
+      for (const sy of [-1, 1]) { c.moveTo(x + sx * d, y + sy * (d + l)); c.lineTo(x + sx * d, y + sy * d); c.lineTo(x + sx * (d + l), y + sy * d); }
+    }
+    c.stroke();
+  };
+  [[2, 1], [2, 7], [7, 1], [7, 7]].forEach(a => star(a[0], a[1]));
+  for (let col = 0; col < 9; col += 2) { star(3, col); star(6, col); }
+  c.fillStyle = 'rgba(227,184,102,.42)'; c.font = dfont(36); c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillText('楚　河', gx(2), (gy(4) + gy(5)) / 2 + 1); c.fillText('汉　界', gx(6), (gy(4) + gy(5)) / 2 + 1);
+  return b;
+}
+let boardImg = buildBoard();
+
+function applyView(c) {
+  c.translate(W / 2, H / 2); if (view.rot) c.rotate(view.rot); c.scale(view.zoom, view.zoom); c.translate(-W / 2, -H / 2);
+}
+function drawPiece(c, p) {
+  const s = p.scale; if (s < .01 || Math.abs(p.sx) < .01 || p.alpha < .01) return;
+  const type = p.skinT || p.type, form = p.skinF != null ? p.skinF : p.form, look = type === 'K' && form ? 'K' + form : type;
+  c.save(); c.translate(p.x, p.y); if (p.rot) c.rotate(p.rot); c.scale(s * p.sx, s); c.globalAlpha = p.alpha;
+  if (type === 'L' || look === 'Ke') {
+    c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = p.alpha * (.35 + .2 * Math.sin(clock * 4));
+    c.fillStyle = '#ffb400'; c.beginPath(); c.arc(0, 0, PR + 9, 0, TAU); c.fill(); c.restore();
+  }
+  c.drawImage(sprite(p.skinS || p.side, look), -SPR / 2, -SPR / 2, SPR, SPR);
+  if (p.frozen > 0 && p.ice) {              // 冰天雪地：冻成冰坨
+    c.fillStyle = 'rgba(150,215,255,.4)'; c.beginPath(); c.arc(0, 0, PR + 4, 0, TAU); c.fill();
+    c.strokeStyle = 'rgba(235,250,255,.95)'; c.lineWidth = 2.5; c.stroke();
+    c.strokeStyle = 'rgba(235,250,255,.5)'; c.lineWidth = 1.6; c.beginPath();
+    for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3 + .3, x = Math.cos(a) * (PR + 1), y = Math.sin(a) * (PR + 1); c.moveTo(-x, -y); c.lineTo(x, y); }
+    c.stroke();
+    c.fillStyle = 'rgba(255,255,255,.8)'; c.beginPath(); c.ellipse(-PR * .42, -PR * .5, 8, 3, -.7, 0, TAU); c.fill();
+  } else if (p.frozen > 0) {                // 画地为牢：铁栏
+    c.strokeStyle = 'rgba(170,210,255,.95)'; c.lineWidth = 2.5; c.beginPath();
+    for (let i = -2; i <= 2; i++) { const x = i * 10, hh = Math.sqrt(Math.max(0, (PR + 3) * (PR + 3) - x * x)); c.moveTo(x, -hh); c.lineTo(x, hh); }
+    c.stroke(); c.lineWidth = 3; c.beginPath(); c.arc(0, 0, PR + 3, 0, TAU); c.stroke();
+    c.fillStyle = 'rgba(120,170,255,.16)'; c.fill();
+  }
+  if (p.shield > 0) {                       // 一夫当关：金环
+    c.save(); c.rotate(clock * 1.5); c.strokeStyle = '#ffe08a'; c.lineWidth = 3; c.setLineDash([10, 7]);
+    c.shadowColor = '#ffb400'; c.shadowBlur = 12; c.beginPath(); c.arc(0, 0, PR + 6, 0, TAU); c.stroke(); c.restore();
+  }
+  if (p.tired) {
+    c.fillStyle = 'rgba(0,0,0,.78)'; c.beginPath(); c.arc(PR - 6, -PR + 6, 9, 0, TAU); c.fill();
+    c.fillStyle = '#d8cbb0'; c.font = '700 11px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('歇', PR - 6, -PR + 7);
+  }
+  if (p.type === 'K' && S.sub[p.side]) {    // 李代桃僵：替身光环
+    c.strokeStyle = '#ff9ecb'; c.lineWidth = 3; c.globalAlpha = p.alpha * (.6 + .4 * Math.sin(clock * 5));
+    c.beginPath(); c.arc(0, 0, PR + 8, 0, TAU); c.stroke();
+  }
+  c.restore();
+}
+function bracket(c, x, y) {
+  const d = PR + 3, l = 9; c.strokeStyle = 'rgba(255,227,168,.75)'; c.lineWidth = 2; c.beginPath();
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) { c.moveTo(x + sx * d, y + sy * (d - l)); c.lineTo(x + sx * d, y + sy * d); c.lineTo(x + sx * (d - l), y + sy * d); }
+  c.stroke();
+}
+function drawTrap(c, t) {
+  c.save(); c.translate(cx(t.c), cy(t.r)); c.scale(t.s, t.s);
+  c.strokeStyle = t.side === 'r' ? '#ff7a66' : '#a9cbea'; c.lineWidth = 2; c.setLineDash([4, 4]); c.beginPath(); c.arc(0, 2, 24, 0, TAU); c.stroke(); c.setLineDash([]);
+  c.fillStyle = '#5a3a1c'; c.beginPath(); c.moveTo(-15, -4); c.lineTo(-18, 14); c.lineTo(18, 14); c.lineTo(15, -4); c.closePath(); c.fill();
+  c.fillStyle = '#c79a5a'; c.beginPath(); c.ellipse(0, -5, 15, 7, 0, 0, TAU); c.fill();
+  c.strokeStyle = '#7a5226'; c.lineWidth = 1.2; c.beginPath(); c.ellipse(0, -5, 9, 4, 0, 0, TAU); c.stroke(); c.beginPath(); c.ellipse(0, -5, 4, 1.8, 0, 0, TAU); c.stroke();
+  c.restore();
+}
+function drawMarks(c) {
+  if (S.last) for (const [r, cc] of [S.last.from, S.last.to]) bracket(c, cx(cc), cy(r));
+  for (const t of S.traps) drawTrap(c, t);
+  const T = S.targeting; if (!T) return;
+  const st = T.skill.steps[T.picks.length], col = T.skill.color, h = S.hover, pulse = .55 + .45 * Math.sin(clock * 7);
+  c.save();
+  for (const pk of T.picks) { c.strokeStyle = '#fff'; c.lineWidth = 4; c.beginPath(); c.arc(cx(pk.c), cy(pk.r), PR + 7, 0, TAU); c.stroke(); }
+  if (st.hover) {
+    if (h) {
+      let x, y, w, hh;
+      if (st.hover === 'row') { x = MX - 34; y = cy(h.r) - CELL / 2; w = CELL * 8 + 68; hh = CELL; }
+      else if (st.hover === 'col') { x = cx(h.c) - CELL / 2; y = MY - 34; w = CELL; hh = CELL * 9 + 68; }
+      else { x = cx(h.c) - CELL * 1.5; y = cy(h.r) - CELL * 1.5; w = CELL * 3; hh = CELL * 3; }
+      c.globalAlpha = .2 + .12 * pulse; c.fillStyle = col; c.fillRect(x, y, w, hh);
+      c.globalAlpha = .9; c.strokeStyle = col; c.lineWidth = 2.5; c.strokeRect(x, y, w, hh);
+    }
+  } else {
+    c.strokeStyle = col; c.fillStyle = col;
+    for (let r = 0; r < ROWS; r++) for (let cc = 0; cc < COLS; cc++) {
+      if (!validTarget(st.kind, T.side, r, cc)) continue;
+      const x = cx(cc), y = cy(r), hot = h && h.r === r && h.c === cc;
+      if (st.kind === 'empty') { c.globalAlpha = hot ? .95 : .3; c.beginPath(); c.arc(x, y, hot ? 13 : 5, 0, TAU); c.fill(); }
+      else { c.globalAlpha = hot ? 1 : .5 + .4 * pulse; c.lineWidth = hot ? 4.5 : 3; c.beginPath(); c.arc(x, y, PR + 6 + (hot ? 2 : pulse * 2), 0, TAU); c.stroke(); }
+    }
+  }
+  c.restore();
+}
+function drawSel(c) {
+  const p = S.sel; if (!p || p.dead) return;
+  c.save(); c.strokeStyle = '#ffe3a8'; c.lineWidth = 3; c.globalAlpha = .7 + .3 * Math.sin(clock * 8);
+  c.beginPath(); c.arc(p.x, p.y, PR + 5, 0, TAU); c.stroke(); c.globalAlpha = .9;
+  for (const [r, cc] of S.selMoves) {
+    if (B[r][cc]) { c.strokeStyle = '#ff5a4a'; c.lineWidth = 3.5; c.beginPath(); c.arc(cx(cc), cy(r), PR + 4, 0, TAU); c.stroke(); }
+    else { c.fillStyle = 'rgba(255,227,168,.85)'; c.beginPath(); c.arc(cx(cc), cy(r), 6.5, 0, TAU); c.fill(); }
+  }
+  c.restore();
+}
+function drawBoard() {
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  if (!S) return;
+  g.save(); applyView(g);
+  g.drawImage(boardImg, 0, 0, W, H);
+  drawMarks(g);
+  for (const f of fxs) if (f.under && f.t >= 0) { g.save(); f.draw(g, f.t); g.restore(); }
+  const ps = all().sort((a, b) => a.z - b.z);
+  for (const p of ps) drawPiece(g, p);
+  drawSel(g);
+  g.restore();
+}
+let fxDirty = false;
+function drawFx() {
+  const busy = parts.length > 0 || ghosts.length > 0 || fxs.some(f => !f.under);
+  if (!busy && !fxDirty) return;
+  fg.setTransform(1, 0, 0, 1, 0, 0); fg.clearRect(0, 0, fxCv.width, fxCv.height); fxDirty = busy;
+  if (!busy) return;
+  const s = geo.sc * fdpr; fg.setTransform(s, 0, 0, s, geo.ox * fdpr, geo.oy * fdpr);
+  fg.save(); applyView(fg);
+  for (const q of ghosts) drawGhost(fg, q);
+  for (const f of fxs) if (!f.under && f.t >= 0) { fg.save(); f.draw(fg, f.t); fg.restore(); }
+  drawParts(fg);
+  fg.restore();
+}
+let lastT = performance.now();
+function frame(now) {
+  const dt = Math.min(.1, (now - lastT) / 1000); lastT = now; if (dt <= 0) return;
+  clock += dt; updShake(dt);
+  let sdt = dt; if (view.freeze > 0) { view.freeze -= dt; sdt = 0; }   // 命中瞬间的顿帧
+  updTweens(sdt); updParts(sdt); updFx(sdt); updGhosts(sdt);
+  view.zoom += (1 - view.zoom) * Math.min(1, dt * 9);
+  drawBoard(); drawFx(); drawAim();
+}
+function loop(now) { frame(now); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+// 页面在后台时 rAF 会停，补一个保底时钟，免得技能演到一半卡住
+setInterval(() => { const n = performance.now(); if (n - lastT > 150) frame(n); }, 60);
+
+/* ================= 38 张成语牌 ================= */
+function fireGroup(side, start) {       // 火烧连营：八方相连的敌子一路烧过去
+  const seen = new Set([start]), out = [[start, 0]], q = [[start, 0]];
+  while (q.length) {
+    const [p, d] = q.shift();
+    for (const [dr, dc] of D8) {
+      const r = p.r + dr, c = p.c + dc; if (!inB(r, c)) continue;
+      const n = B[r][c];
+      if (n && n.side !== side && vuln(n) && !seen.has(n)) { seen.add(n); q.push([n, d + 1]); out.push([n, d + 1]); }
+    }
+  }
+  return out;
+}
+function nearestEmpty(r, c) {
+  let b = null, bd = 1e9;
+  for (let rr = 0; rr < ROWS; rr++) for (let cc = 0; cc < COLS; cc++) if (!B[rr][cc]) { const d = Math.hypot(rr - r, cc - c); if (d < bd) { bd = d; b = [rr, cc]; } }
+  return b;
+}
+const material = s => sum(mine(s), p => p.type === 'K' ? 0 : VAL[p.type]);
+const kingXY = s => { const k = king(s); return k ? [k.x, k.y] : [W / 2, H / 2]; };
+
+/* ---------- 第二批牌用的零件：过牌、随机放牌、铜钱、猴子乱蹿 ---------- */
+function burnNote(side, card) {
+  logLine(`<span class="${side}">${esc(pname(side))}</span> 手牌满了，烧掉一张<em>${SK[card.id].name}</em>`);
+  if (side === me) toast('手牌满了，新到的牌被烧掉');
+}
+async function drawCards(side, n) {
+  let got = 0;
+  for (let i = 0; i < n; i++) {
+    const d = drawLogic(side);
+    if (d.burned) burnNote(side, d.card);
+    else { got++; const [x, y] = kingXY(side); floatText(x + (i % 2 ? 26 : -26), y - 40, '牌 +1', '#e8ffb0', 24); }
+    refreshUI(); await sleep(320);
+  }
+  return got;
+}
+// 给"随机放"的牌挑目标：一律走规则随机数，联机两边挑到的一样。选落点的牌只往有棋子的格子上砸，免得放空
+function randPicks(sk, side) {
+  const picks = [];
+  for (const st of sk.steps || []) {
+    const cells = [];
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+      if (picks.some(p => p.r === r && p.c === c)) continue;
+      if (st.kind === 'cell' ? !!B[r][c] : validTarget(st.kind, side, r, c)) cells.push({ r, c });
+    }
+    if (!cells.length) return null;
+    picks.push(lpick(cells));
+  }
+  return picks;
+}
+// 小字幕：一张牌里连放好几招的时候用，比正式亮相短
+async function miniTitle(sk, who) {
+  splashEl.style.setProperty('--c', sk.color);
+  splashEl.querySelector('.who').textContent = who;
+  splashEl.querySelector('.sub').textContent = sk.short;
+  const box = splashEl.querySelector('.chars'); box.textContent = '';
+  [...sk.name].forEach((ch, i) => { const sp = document.createElement('span'); sp.textContent = ch; sp.style.animationDelay = (i * .05) + 's'; box.appendChild(sp); });
+  splashEl.className = 'on mini';
+  sfx.drum(.8); sfx.whoosh(); shake(9);
+  await sleep(640);
+  splashEl.classList.add('out'); await sleep(200); splashEl.className = '';
+}
+function coinFx(win, D = 1.35) {        // 孤注一掷：铜钱翻到最后，停在"吉"或"凶"
+  const X = W / 2, Y = H / 2, R = 62;
+  addFx({ life: D + 1.1, draw(c, t) {
+    const k = Math.min(1, t / D), a = TAU * 6 * easeOut(k), front = Math.cos(a) >= 0, txt = front === win ? '吉' : '凶';
+    c.globalAlpha = t > D + .7 ? Math.max(0, 1 - (t - D - .7) / .4) : 1;
+    c.translate(X, Y - Math.sin(Math.PI * k) * 170); c.scale(Math.max(.06, Math.abs(Math.cos(a))), 1);
+    c.shadowColor = '#ffd24a'; c.shadowBlur = 30;
+    const gr = c.createRadialGradient(-18, -22, 6, 0, 0, R); gr.addColorStop(0, '#fff3b0'); gr.addColorStop(.6, '#d9a02a'); gr.addColorStop(1, '#7a5208');
+    c.fillStyle = gr; c.beginPath(); c.arc(0, 0, R, 0, TAU); c.fill();
+    c.shadowBlur = 0; c.strokeStyle = '#fff6c8'; c.lineWidth = 4; c.beginPath(); c.arc(0, 0, R - 6, 0, TAU); c.stroke();
+    c.fillStyle = txt === '吉' ? '#8a1408' : '#14110c'; c.font = dfont(72); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, 0, 4);
+  } });
+}
+async function monkeyHop(k) {           // 沐猴而冠：回合一开始，猴子先自己乱蹿到两格以内的一个空位
+  const cells = [];
+  for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) {
+    const r = k.r + dr, c = k.c + dc;
+    if ((dr || dc) && inB(r, c) && !B[r][c] && !S.traps.some(t => t.r === r && t.c === c)) cells.push([r, c]);
+  }
+  if (!cells.length) return;
+  const [r, c] = lpick(cells);
+  floatText(k.x, k.y - 40, '吱吱！', '#ffd76a', 28); sfx.monkey();
+  put(k, r, c); k.z = 1;
+  const hop = tween(k, { scale: 1.4 }, .17, easeOut).then(() => tween(k, { scale: 1 }, .17, easeIn));
+  await tween(k, { x: cx(c), y: cy(r) }, .34, easeInOut); await hop;
+  k.z = 0; dust(k.x, k.y + 8, 8); sfx.thud(); shake(7);
+  logLine(`变成猴子的${CH[k.side].K}自己蹿了一下`);
+  await sleep(260);
+}
+async function fizzle(sk, side) {       // 对牛弹琴生效：这张牌白打
+  const [x, y] = kingXY(side);
+  setTint('#0a2a14', .4); sfx.moo(); shake(10);
+  for (let i = 0; i < 16; i++) P({ x: x + rand(-40, 40), y: y + rand(-30, 30), vx: rand(-170, 170), vy: rand(-240, -60), g: 280, life: rand(.8, 1.4), size: rand(18, 28), end: 1, color: pick(['#9ad0a0', '#d8ffd8', '#fff']), shape: 't', text: pick(['♪', '♫', '？']), add: false, fade: 'late' });
+  bigChar(W / 2, H / 2, '哞', '#9ad0a0'); floatText(x, y - 46, `${sk.name} 白打了`, '#d8ffd8', 28);
+  await sleep(1150);
+  logLine(`对牛弹琴生效，<em>${sk.name}</em>白打了`);
+}
+const bestFoe = s => { const t = best(targets(s), p => VAL[p.type] + rand(0, 5)); return t ? [{ r: t.r, c: t.c }] : null; };
+
+// 每张牌：cost 费用，glyph 牌面大字，run 是效果；run 里凡是影响规则的随机一律用 lshuffle / lpick
+const SKILLS = [
+  /* ---------- 攻 ---------- */
+  { id: 'wjqf', name: '万箭齐发', cost: 5, cat: '攻', glyph: '箭', color: '#ff8a4a', short: '箭雨射杀 4 枚敌子',
+    desc: '漫天箭雨落在敌阵，随机射杀 4 枚敌方棋子。', lore: '千弓齐张，箭如飞蝗。古代战场上最不讲道理的开场。',
+    can: s => targets(s).length > 0, ai: s => targets(s).length ? [] : null,
+    async run(s) {
+      const ts = lshuffle(targets(s)).slice(0, 4), top = s === 'r' ? 0 : 5, ya = Math.min(cy(top), cy(top + 4));
+      setTint('#000', .4); sfx.whoosh();
+      for (let i = 0; i < 50; i++) { const d = rand(0, .9); arrow(rand(MX - 30, W - MX + 30), ya + rand(-30, CELL * 4 + 30), d); if (i % 6 === 0) sfx.arrow(d + .25); }
+      ts.forEach((p, i) => arrow(p.x, p.y, .3 + i * .17));
+      await sleep(600);
+      for (const p of ts) { kill(p, 'shatter'); shake(13); sfx.thud(); await sleep(170); }
+      await sleep(450);
+      logLine(`箭雨射杀 ${ts.length} 子`);
+    } },
+  { id: 'hsly', name: '火烧连营', cost: 5, cat: '攻', glyph: '火', color: '#ff5a1e', short: '点燃一子，烧光相连敌军',
+    desc: '点燃一枚敌方棋子，火势顺着相邻（含斜向）的敌子一路蔓延，连成片的全部烧光。', lore: '夷陵之战，陆逊一把火烧了刘备七百里连营。',
+    steps: [{ kind: 'foe', hint: '指向一枚敌方棋子放火' }], can: s => targets(s).length > 0,
+    ai: s => { const t = best(targets(s), p => sum(fireGroup(s, p), x => VAL[x[0].type])); return t ? [{ r: t.r, c: t.c }] : null; },
+    async run(s, [t]) {
+      const st = B[t.r][t.c]; if (!st || st.side === s || !vuln(st)) return;
+      const grp = fireGroup(s, st); setTint('#ff4a00', .3);
+      let d = -1;
+      for (const [p, dep] of grp) {
+        if (dep !== d) { if (d >= 0) await sleep(170); d = dep; sfx.fire(); }
+        flame(p.x, p.y, 1); kill(p, 'burn'); shake(8);
+      }
+      bigChar(st.x, st.y, '火', '#ff7a00');
+      await sleep(950);
+      logLine(`大火烧掉 ${grp.length} 子`);
+    } },
+  { id: 'tsyd', name: '泰山压顶', cost: 6, cat: '攻', glyph: '山', color: '#c9b79a', short: '巨石砸碎 3×3 内所有棋子',
+    desc: '一座山从天而降，落点周围 3×3 内的棋子不分敌我全部砸碎。', lore: '泰山压在头顶，形容压力或打击大到扛不住。',
+    steps: [{ kind: 'cell', hover: 'area', hint: '选落点，砸 3×3，敌我不分' }],
+    ai: s => {
+      let b = null, bs = 0;
+      for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+        const v = sum(cellsAround(r, c), ([rr, cc]) => { const p = B[rr][cc]; return p && vuln(p) ? (p.side === s ? -VAL[p.type] : VAL[p.type]) : 0; });
+        if (v > bs) { bs = v; b = { r, c }; }
+      }
+      return b ? [b] : null;
+    },
+    async run(s, [t]) {
+      const X = cx(t.c), Y = cy(t.r); sfx.fall(); rockFx(X, Y);
+      await sleep(500);
+      hitstop(.08); shake(36); kick(.09); flash('#fff', .6, 280); sfx.boom(1.3);
+      let n = 0;
+      for (const [r, c] of cellsAround(t.r, t.c)) { const p = B[r][c]; if (p && vuln(p)) { kill(p, 'shatter'); n++; } }
+      cracks(X, Y, 170); ring(X, Y, '#e8d8b0', 280, .6, 8); ring(X, Y, '#fff', 180, .4, 4);
+      burst(X, Y, { n: 60, colors: ['#c8b28a', '#8a7454', '#e0d0b0', '#6f6a60'], spd: [120, 620], life: [.5, 1.2], size: [4, 11], shape: 'r', g: 900, add: false, end: .5 });
+      await sleep(950);
+      logLine(`巨石砸碎 ${n} 子`);
+    } },
+  { id: 'ltwj', name: '雷霆万钧', cost: 4, cat: '攻', glyph: '雷', color: '#8fc8ff', short: '闪电连劈 4 枚敌子',
+    desc: '一道雷劈中目标，再跳向最近的敌子，连锁劈死最多 4 枚。', lore: '《汉书》：雷霆之所击，无不摧折者；万钧之所压，无不糜灭者。',
+    steps: [{ kind: 'foe', hint: '指向一枚敌方棋子引雷' }], can: s => targets(s).length > 0, ai: bestFoe,
+    async run(s, [t]) {
+      const first = B[t.r][t.c]; if (!first || first.side === s || !vuln(first)) return;
+      const chain2 = [first], pool = targets(s).filter(p => p !== first); let cur = first;
+      for (let i = 0; i < 3 && pool.length; i++) {
+        pool.sort((a, b) => Math.hypot(a.r - cur.r, a.c - cur.c) - Math.hypot(b.r - cur.r, b.c - cur.c));
+        cur = pool.shift(); chain2.push(cur);
+      }
+      setTint('#060a24', .55); await sleep(200);
+      let px = first.x + rand(-80, 80), py = bounds().y0 - 30;
+      for (const p of chain2) { bolt(px, py, p.x, p.y); flash('#cfe6ff', .5, 150); sfx.zap(); shake(18); kill(p, 'zap'); px = p.x; py = p.y; await sleep(190); }
+      sfx.thunder(); await sleep(450);
+      logLine(`雷电连劈 ${chain2.length} 子`);
+    } },
+  { id: 'hsqj', name: '横扫千军', cost: 4, cat: '攻', glyph: '扫', color: '#ffc857', short: '清空一整条横线的敌子',
+    desc: '一刀横斩，选中的那条横线上所有敌子全部扫飞。', lore: '杜甫《醉歌行》：笔阵独扫千人军。',
+    steps: [{ kind: 'cell', hover: 'row', hint: '选一条横线' }],
+    ai: s => { let b = -1, bs = 0; for (let r = 0; r < ROWS; r++) { const v = sum(B[r], p => p && p.side !== s && vuln(p) ? VAL[p.type] : 0); if (v > bs) { bs = v; b = r; } } return b >= 0 ? [{ r: b, c: 4 }] : null; },
+    async run(s, [t]) {
+      const y = cy(t.r), vb = bounds(), ts = B[t.r].filter(p => p && p.side !== s && vuln(p)).sort((a, b) => a.x - b.x);
+      sfx.charge(); await sleep(260);
+      sfx.slash(); slashFx(vb.x0 - 40, y, vb.x1 + 40, y, '#ffc857');
+      const span = vb.x1 - vb.x0 + 80; let prev = 0;
+      for (const p of ts) {
+        const at = (p.x - vb.x0 + 40) / span * 220; await sleep(Math.max(0, at - prev)); prev = at;
+        kill(p, 'fly', { vx: rand(200, 700), vy: rand(-900, -500) }); shake(10); sfx.thud();
+      }
+      await sleep(Math.max(0, 220 - prev)); shake(22); kick(.05); flash('#fff3d0', .35, 180); sfx.boom(.6);
+      await sleep(500);
+      logLine(`横扫 ${ts.length} 子`);
+    } },
+  { id: 'srpz', name: '势如破竹', cost: 3, cat: '攻', glyph: '竹', color: '#8dff9a', short: '劈开一整条纵线的敌子',
+    desc: '一刀竖劈到底，选中的那条纵线上所有敌子一分为二。', lore: '《晋书·杜预传》：譬如破竹，数节之后，皆迎刃而解。',
+    steps: [{ kind: 'cell', hover: 'col', hint: '选一条纵线' }],
+    ai: s => { let b = -1, bs = 0; for (let c = 0; c < COLS; c++) { let v = 0; for (let r = 0; r < ROWS; r++) { const p = B[r][c]; if (p && p.side !== s && vuln(p)) v += VAL[p.type]; } if (v > bs) { bs = v; b = c; } } return b >= 0 ? [{ r: 4, c: b }] : null; },
+    async run(s, [t]) {
+      const x = cx(t.c), vb = bounds(), up = isBottom(s), ts = [];
+      for (let r = 0; r < ROWS; r++) { const p = B[r][t.c]; if (p && p.side !== s && vuln(p)) ts.push(p); }
+      const ya = up ? vb.y1 + 40 : vb.y0 - 40, yb = up ? vb.y0 - 40 : vb.y1 + 40, span = Math.abs(yb - ya);
+      ts.sort((a, b) => Math.abs(a.y - ya) - Math.abs(b.y - ya));
+      sfx.charge(); await sleep(260);
+      sfx.slash(); slashFx(x, ya, x, yb, '#8dff9a');
+      let prev = 0;
+      for (const p of ts) {
+        const at = Math.abs(p.y - ya) / span * 220; await sleep(Math.max(0, at - prev)); prev = at;
+        kill(p, 'split'); shake(10); sfx.thud();
+      }
+      await sleep(Math.max(0, 220 - prev)); shake(22); kick(.05); flash('#e0ffe0', .3, 180); sfx.boom(.6);
+      await sleep(500);
+      logLine(`竖劈 ${ts.length} 子`);
+    } },
+
+  /* ---------- 乱 ---------- */
+  { id: 'cmjb', name: '草木皆兵', cost: 8, cat: '乱', glyph: '兵', color: '#5fd068', short: '敌方全员（除将）贬为小卒',
+    desc: '狂风卷叶，敌方除将帅以外的所有棋子统统变成小卒。车马炮？不存在的。', lore: '淝水之战，苻坚登城远望，把八公山上的草木都看成了晋兵。',
+    can: s => targets(s).some(p => p.type !== 'P'), ai: s => targets(s).filter(p => p.type !== 'P').length >= 3 ? [] : null,
+    async run(s) {
+      const ts = targets(s).filter(p => p.type !== 'P').sort((a, b) => a.c - b.c || a.r - b.r), vb = bounds();
+      setTint('#1f8a3c', .3); sfx.wind();
+      for (let i = 0; i < 150; i++) P({ x: vb.x0 - rand(20, 400), y: rand(vb.y0, vb.y1), vx: rand(600, 1300), vy: rand(-90, 180), life: rand(1.1, 2), size: rand(6, 15), end: 1, color: pick(['#58d26a', '#2e9e48', '#a7e86b', '#d9c14a']), shape: 'leaf', rot: rand(0, 6), vr: rand(-9, 9), add: false, delay: rand(0, .7), fade: 'late' });
+      await sleep(500);
+      const ps = [];
+      for (const p of ts) { ps.push(morph(p, 'P', '#7dff8a')); shake(5); await sleep(60); }
+      await Promise.all(ps);
+      sfx.drum(); shake(16); kick(.04);
+      await sleep(350);
+      logLine(`敌方 ${ts.length} 枚棋子变成了小卒`);
+    } },
+  { id: 'zlwm', name: '指鹿为马', cost: 2, cat: '乱', glyph: '鹿', color: '#ff7ad9', short: '敌方车、炮统统变成马',
+    desc: '我说它是马，它就是马。敌方所有的车和炮全部变成马。', lore: '赵高在朝堂上牵来一头鹿，硬说是马，看谁敢说真话。',
+    can: s => targets(s).some(p => p.type === 'R' || p.type === 'C'), ai: s => targets(s).some(p => p.type === 'R' || p.type === 'C') ? [] : null,
+    async run(s) {
+      const ts = targets(s).filter(p => p.type === 'R' || p.type === 'C');
+      setTint('#4a0a3a', .3); sfx.whistle();
+      for (const p of ts) floatText(p.x, p.y - 34, '鹿？', '#ffd76a', 26);
+      await sleep(550);
+      const ps = [];
+      for (const p of ts) { ps.push(morph(p, 'H', '#ffb0f0')); floatText(p.x, p.y - 34, '是马！', '#ff7ad9', 26); shake(6); await sleep(90); }
+      await Promise.all(ps); sfx.drum(.7);
+      await sleep(400);
+      logLine(`${ts.length} 枚车炮被说成了马`);
+    } },
+  { id: 'tfdf', name: '天翻地覆', cost: 10, cat: '乱', glyph: '翻', color: '#d07aff', short: '双方棋子整盘对调',
+    desc: '棋盘原地转半圈，双方的棋子互换主人：你的烂摊子归他，他的好局归你。手牌和气不换。', lore: '天和地都倒了个儿，形容变化大到面目全非。',
+    ai: s => material(s) < material(opp(s)) - 40 ? [] : null,
+    async run() {
+      S.sel = null; S.selMoves = []; sfx.rumble(); setTint('#3a0a4a', .3);
+      const tw = tween(view, { rot: Math.PI }, 1.2, easeInOut);
+      for (let i = 0; i < 6; i++) { shake(10 + i * 2); await sleep(190); }
+      await tw;
+      const ps = all(); for (let r = 0; r < ROWS; r++) B[r].fill(null);
+      for (const p of ps) { p.side = opp(p.side); p.r = 9 - p.r; p.c = 8 - p.c; B[p.r][p.c] = p; p.x = cx(p.c); p.y = cy(p.r); }
+      S.traps = []; S.last = null; view.rot = 0;
+      hitstop(.06); flash('#fff', .8, 380); shake(32); kick(.1); sfx.boom(1.2); sfx.gong();
+      for (const p of ps) ring(p.x, p.y, p.side === 'r' ? '#ff7a66' : '#a9cbea', 60, .5, 3);
+      await sleep(700);
+      logLine('天地倒转，双方棋子互换');
+    } },
+  { id: 'psdh', name: '排山倒海', cost: 3, cat: '乱', glyph: '浪', color: '#4aa8ff', short: '巨浪把敌军冲回老家并晕眩',
+    desc: '一道巨浪推过棋盘，敌方棋子全部被冲回自家底线方向，并晕眩 1 回合。', lore: '推开高山、翻倒大海，形容来势猛到挡不住。',
+    ai: () => [],
+    async run(s) {
+      const o = opp(s), dir = o === 'b' ? -1 : 1, moved = [];
+      setTint('#0a3a8a', .3); sfx.wave(); waveFx(isBottom(s));
+      await sleep(430);
+      const rows = dir < 0 ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] : [9, 8, 7, 6, 5, 4, 3, 2, 1, 0];
+      for (let c = 0; c < COLS; c++) for (const r of rows) {
+        const p = B[r][c]; if (!p || p.side !== o || !vuln(p)) continue;
+        let rr = r; while (inB(rr + dir, c) && !B[rr + dir][c]) rr += dir;
+        if (rr !== r) put(p, rr, c);
+        p.frozen = Math.max(p.frozen, 1); moved.push(p);
+      }
+      shake(20);
+      await Promise.all(moved.map(p => tween(p, { x: cx(p.c), y: cy(p.r) }, .4, easeOut)));
+      sfx.boom(.7); shake(14);
+      await sleep(450);
+      logLine('敌军被冲回老家，晕眩 1 回合');
+    } },
+  { id: 'dhls', name: '调虎离山', cost: 4, cat: '乱', glyph: '虎', color: '#ffb040', short: '把敌将拖出九宫扔到河边',
+    desc: '一爪子把对方的将帅拖出九宫，扔到河边。离了山的老虎，谁都能咬一口。', lore: '三十六计第十五计：把老虎引出山，再收拾它。',
+    can: s => { const k = king(opp(s)); return !!k && !k.shield && k.r !== (k.side === 'b' ? 4 : 5); },
+    ai: s => { const k = king(opp(s)); return k && !k.shield && palace(k.r, k.c) ? [] : null; },
+    async run(s) {
+      const k = king(opp(s)); if (!k || k.shield) return;
+      const row = k.side === 'b' ? 4 : 5;
+      const cand = [0, 1, 2, 3, 4, 5, 6, 7, 8].filter(c => !B[row][c]).sort((a, b) => Math.abs(a - k.c) - Math.abs(b - k.c));
+      if (!cand.length || k.r === row) { floatText(k.x, k.y - 40, '拖不动', '#ffb040'); await sleep(500); return; }
+      setTint('#4a2a00', .3); sfx.roar(); claws(k.x, k.y); shake(14);
+      await sleep(480);
+      const c = cand[0]; put(k, row, c);
+      for (let i = 0; i < 20; i++) P({ x: k.x + rand(-10, 10), y: k.y + rand(-10, 10), vx: rand(-40, 40), vy: rand(-40, 40), life: rand(.3, .7), size: rand(3, 7), color: pick(['#ffb040', '#ff5a00']) });
+      await tween(k, { x: cx(c), y: cy(row) }, .4, easeInOut);
+      shake(18); sfx.thud(); ring(k.x, k.y, '#ffb040', 110, .5, 5); dust(k.x, k.y + 8);
+      await sleep(450);
+      logLine(`${CH[k.side].K}被拖到了河边`);
+    } },
+  { id: 'dgxx', name: '倒戈相向', cost: 4, cat: '乱', glyph: '叛', color: '#ff6a8a', short: '策反一枚敌子',
+    desc: '选一枚敌方棋子，让它当场叛变，永久归你。刚叛变的棋子当回合要歇一手。', lore: '掉转兵器，打自己人。《尚书》里就有"前徒倒戈"。',
+    steps: [{ kind: 'foe', hint: '指向一枚敌方棋子策反' }], can: s => targets(s).length > 0, ai: bestFoe,
+    async run(s, [t]) {
+      const p = B[t.r][t.c]; if (!p || p.side === s || !vuln(p)) return;
+      setTint('#4a0a1a', .3); pillar(p.x, p.y, '#ff6a8a', .7);
+      p.tired = true; p.frozen = 0; p.ice = 0;
+      await convert(p, s);
+      shake(12); sfx.magic(); bigChar(p.x, p.y, '叛', '#ff6a8a');
+      await sleep(550);
+      logLine(`策反了一枚${CH[s][p.type]}`);
+    } },
+  { id: 'hdwl', name: '画地为牢', cost: 2, cat: '乱', glyph: '牢', color: '#7aa8ff', short: '3×3 内敌子禁锢 2 回合',
+    desc: '提笔画个圈，圈里 3×3 的敌方棋子（将帅也算）禁锢 2 回合，动弹不得。', lore: '在地上画个圈当监狱。出自司马迁《报任安书》。',
+    steps: [{ kind: 'cell', hover: 'area', hint: '选圈的中心' }],
+    ai: s => {
+      let b = null, bs = 1;
+      for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+        const v = sum(cellsAround(r, c), ([rr, cc]) => { const p = B[rr][cc]; return p && p.side !== s && !p.shield && !p.frozen ? (p.type === 'K' ? 3 : 1) : 0; });
+        if (v > bs) { bs = v; b = { r, c }; }
+      }
+      return b ? [b] : null;
+    },
+    async run(s, [t]) {
+      const X = cx(t.c), Y = cy(t.r); setTint('#0a1a4a', .3); sfx.whoosh(); inkCircle(X, Y, CELL * 1.5);
+      await sleep(430);
+      let n = 0;
+      for (const [r, c] of cellsAround(t.r, t.c)) {
+        const p = B[r][c]; if (!p || p.side === s || p.shield) continue;
+        p.frozen = 2; p.ice = 0; n++; sfx.clank(); shake(8); ring(p.x, p.y, '#7aa8ff', 50, .3, 3); await sleep(80);
+      }
+      bigChar(X, Y, '牢', '#7aa8ff');
+      await sleep(600);
+      logLine(`禁锢 ${n} 子 2 回合`);
+    } },
+  { id: 'fdcx', name: '釜底抽薪', cost: 2, cat: '乱', glyph: '薪', color: '#c9a6ff', short: '抽干对方的气，下回合出不了牌',
+    desc: '把对方锅底的柴抽走：对方下个回合气珠全空，一张牌都打不出来。', lore: '三十六计第十九计：水开得凶，就把锅底的柴抽掉。',
+    can: s => !S.silence[opp(s)], ai: s => !S.silence[opp(s)] && S.hand[opp(s)].length >= 2 ? [] : null,
+    async run(s) {
+      const o = opp(s), ek = king(o), k = king(s); if (!ek || !k) return;
+      S.silence[o] = 1; setTint('#2a0a4a', .3); sfx.drain();
+      for (let i = 0; i < 10; i++) orb(ek.x, ek.y, k.x, k.y, i * .05);
+      smoke(ek.x, ek.y, ['#333', '#555', '#222'], 12);
+      floatText(ek.x, ek.y - 44, '气被抽干', '#c9a6ff', 28); refreshUI();
+      await sleep(1100);
+      logLine('对方下回合出不了牌');
+    } },
+
+  /* ---------- 势 ---------- */
+  { id: 'pfcz', name: '破釜沉舟', cost: 7, cat: '势', glyph: '舟', color: '#ff4a3a', short: '献祭士象，兵全部变车',
+    desc: '不留退路：己方的士和象全部牺牲，换来所有的兵当场升级成车。', lore: '巨鹿之战，项羽凿沉渡船、砸破饭锅，只带三天口粮死战。',
+    can: s => mine(s).some(p => p.type === 'P'), ai: s => mine(s).filter(p => p.type === 'P').length >= 2 ? [] : null,
+    async run(s) {
+      const sac = mine(s).filter(p => p.type === 'A' || p.type === 'E'), pawns = mine(s).filter(p => p.type === 'P');
+      setTint('#7a0a0a', .35);
+      for (const p of sac) { sfx.crash(); kill(p, 'shatter'); shake(11); await sleep(120); }
+      await sleep(250); sfx.charge();
+      const ps = [];
+      for (const p of pawns) { pillar(p.x, p.y, '#ffd76a'); ps.push(morph(p, 'R', '#ffd76a')); sfx.drum(.6); shake(9); await sleep(110); }
+      await Promise.all(ps); shake(22); kick(.05); sfx.boom(.8);
+      await sleep(450);
+      logLine(`献祭 ${sac.length} 枚士象，${pawns.length} 个兵升为车`);
+    } },
+  { id: 'blcx', name: '兵临城下', cost: 3, cat: '势', glyph: '城', color: '#e0a060', short: '全体兵冲到敌城下，撞死挡路者',
+    desc: '己方所有的兵一口气冲到对方九宫门口，落点上有敌子就直接撞死。', lore: '敌军已经到了城墙底下，形容大祸临头。',
+    can: s => mine(s).some(p => p.type === 'P'), ai: s => mine(s).some(p => p.type === 'P') ? [] : null,
+    async run(s) {
+      const d = s === 'r' ? -1 : 1, tr = s === 'r' ? 3 : 6, back = isBottom(s) ? 1 : -1;
+      const pawns = mine(s).filter(p => p.type === 'P').sort((a, b) => s === 'r' ? a.r - b.r : b.r - a.r), ps = [];
+      let n = 0, k = 0; setTint('#4a2a0a', .3);
+      for (const p of pawns) {
+        if ((tr - p.r) * d <= 0) continue;                     // 已经在城下或更深
+        let rr = tr;
+        while (rr !== p.r) { const t = B[rr][p.c]; if (!t || (t.side !== s && vuln(t))) break; rr -= d; }
+        if (rr === p.r) continue;
+        const victim = B[rr][p.c];
+        if (victim) { removePiece(victim); ghost(victim, { life: .42 }); k++; }
+        for (let i = 0; i < 8; i++) P({ x: p.x + rand(-8, 8), y: p.y + rand(-8, 8), vx: rand(-30, 30), vy: back * rand(40, 120), life: rand(.3, .6), size: rand(5, 11), end: 1.6, color: '#c8b28a', add: false, alpha: .5 });
+        put(p, rr, p.c); n++; sfx.drum(.5);
+        ps.push(tween(p, { x: cx(p.c), y: cy(rr) }, .32, easeIn).then(() => {
+          if (victim) killFx(victim, 'fly');
+          shake(10); sfx.thud(); dust(p.x, p.y + 8, 8);
+        }));
+        await sleep(90);
+      }
+      await Promise.all(ps); shake(16);
+      await sleep(400);
+      logLine(`${n} 个兵冲到城下` + (k ? `，撞死 ${k} 子` : ''));
+    } },
+  { id: 'smcg', name: '四面楚歌', cost: 6, cat: '势', glyph: '歌', color: '#9a8cff', short: '在敌将四周空降小兵',
+    desc: '楚歌四起，敌方将帅的上下左右空位各空降一个你的兵，紧挨着的敌子当场倒戈。空降兵当回合歇一手。', lore: '垓下之围，汉军四面唱起楚歌，项羽的军心一夜瓦解。',
+    ai: s => king(opp(s)) ? [] : null,
+    async run(s) {
+      const k = king(opp(s)); if (!k) return;
+      setTint('#1a0a3a', .5); sfx.flute();
+      for (let i = 0; i < 26; i++) { const a = rand(0, TAU), d = rand(50, 170); P({ x: k.x + Math.cos(a) * d, y: k.y + Math.sin(a) * d, vx: -Math.sin(a) * 40, vy: Math.cos(a) * 40 - 20, life: rand(1, 1.8), size: rand(18, 30), end: 1, color: pick(['#c9bcff', '#9a8cff', '#fff']), shape: 't', text: pick(['♪', '♫']), add: false, fade: 'late', delay: rand(0, .7) }); }
+      await sleep(900);
+      let n = 0;
+      for (const [dr, dc] of D4) {
+        const r = k.r + dr, c = k.c + dc; if (!inB(r, c)) continue;
+        const t = B[r][c];
+        if (!t) {
+          const p = mk(s, 'P', r, c); p.tired = true; p.y -= 420; p.alpha = 0; B[r][c] = p; n++;
+          tween(p, { y: cy(r), alpha: 1 }, .26, easeIn).then(() => { shake(13); sfx.thud(); dust(p.x, p.y + 8, 8); ring(p.x, p.y, '#9a8cff', 60, .35, 3); });
+        } else if (t.side !== s && vuln(t)) { t.tired = true; convert(t, s); n++; }
+        await sleep(170);
+      }
+      await sleep(550);
+      logLine(`${n} 个兵围住了对方的${CH[k.side].K}`);
+    } },
+  { id: 'ygzq', name: '一鼓作气', cost: 3, cat: '势', glyph: '鼓', color: '#ff7a4a', short: '本回合连走三步',
+    desc: '战鼓擂响，本回合多走两步。追加的那两步不能直接吃将帅。每回合限一次。', lore: '曹刿论战：一鼓作气，再而衰，三而竭。',
+    can: () => !S.boosted, ai: () => S.boosted ? null : [],
+    async run(s) {
+      const k = king(s); S.movesLeft += 2; S.boosted = true; setTint('#4a0a00', .3);
+      for (let i = 0; i < 3; i++) { sfx.drum(1); if (k) ring(k.x, k.y, '#ff5a3a', 180 + i * 80, .5, 6); shake(10 + i * 5); await sleep(210); }
+      for (const p of mine(s)) ring(p.x, p.y, '#ff8a5a', 46, .4, 2);
+      if (k) floatText(k.x, k.y - 44, '连走三步', '#ffb08a', 30);
+      refreshUI(); await sleep(450);
+      logLine('本回合连走三步');
+    } },
+  { id: 'jtcl', name: '卷土重来', cost: 8, cat: '势', glyph: '尘', color: '#d8b070', short: '全军复活，重回开局阵型',
+    desc: '黄沙过后，己方十六子全员复活并回到开局位置。占着你老家的敌子直接被掀飞。', lore: '杜牧《题乌江亭》：江东子弟多才俊，卷土重来未可知。',
+    ai: s => mine(s).length <= 9 ? [] : null,
+    async run(s) {
+      const vb = bounds(), ok = king(s), kf = ok ? [ok.form, ok.formT] : ['', 0]; setTint('#6a4a20', .4); sfx.wind();
+      for (let i = 0; i < 160; i++) P({ x: vb.x1 + rand(20, 400), y: rand(vb.y0, vb.y1), vx: -rand(500, 1200), vy: rand(-120, 60), life: rand(1, 1.8), size: rand(10, 26), end: 1.6, color: pick(['#c8a878', '#8a6a44', '#e0c8a0', '#5a4630']), add: false, alpha: .45, delay: rand(0, .6) });
+      await sleep(350);
+      for (const p of mine(s)) { dust(p.x, p.y, 6); removePiece(p); }
+      await sleep(300);
+      let i = 0;
+      for (const h of homeSlots(s)) {
+        let r = h.r, c = h.c; const t = B[r][c];
+        if (t) {
+          if (vuln(t)) kill(t, 'fly');
+          else if (h.type === 'K') { const e = nearestEmpty(r, c); if (!e) continue; r = e[0]; c = e[1]; }
+          else continue;
+        }
+        const p = mk(s, h.type, r, c); p.scale = 0; B[r][c] = p;
+        if (h.type === 'K') { p.form = kf[0]; p.formT = kf[1]; }       // 皇还是皇，猴还是猴
+        tween(p, { scale: 1 }, .26, easeBack); dust(p.x, p.y + 8, 5);
+        if (i++ % 3 === 0) { sfx.drum(.5); shake(6); }
+        await sleep(45);
+      }
+      sfx.gong(); shake(20); kick(.05);
+      await sleep(500);
+      logLine('全军复活，重回开局阵型');
+    } },
+  { id: 'hldj', name: '画龙点睛', cost: 4, cat: '势', glyph: '龙', color: '#ffd76a', short: '点化一子成龙（车＋马）',
+    desc: '给己方一枚棋子点上眼睛，它就化成龙：能像车一样直冲，也能像马一样跳，而且不蹩腿。', lore: '张僧繇在墙上画龙不点眼睛，一点，龙就破壁飞走了。',
+    steps: [{ kind: 'ownNK', hint: '选己方一枚棋子点睛，帅和龙除外' }], can: s => mine(s).some(p => p.type !== 'K' && p.type !== 'L'),
+    ai: s => { const p = best(mine(s).filter(q => q.type !== 'K' && q.type !== 'L'), q => -VAL[q.type] + rand(0, 25)); return p ? [{ r: p.r, c: p.c }] : null; },
+    async run(s, [t]) {
+      const p = B[t.r][t.c]; if (!p || p.side !== s) return;
+      setTint('#3a2a00', .35); sfx.charge();
+      addFx({ life: .36, draw(c, tt) { c.fillStyle = '#050505'; c.globalAlpha = .9; c.beginPath(); c.arc(p.x, p.y, lerp(120, 6, easeIn(tt / .36)), 0, TAU); c.fill(); } });
+      await sleep(360);
+      hitstop(.06); flash('#ffd76a', .5, 260); sfx.roar(); shake(20); kick(.07);
+      for (let i = 0; i < 110; i++) { const a = i * .42; P({ x: p.x + Math.cos(a) * 28, y: p.y + Math.sin(a) * 10, vx: Math.cos(a + 1.6) * 130, vy: -rand(160, 560), life: rand(.6, 1.3), size: rand(3, 7), color: pick(['#ffd76a', '#fff3b0', '#ff9a3c']), delay: i * .006 }); }
+      pillar(p.x, p.y, '#ffd76a', .8, 60);
+      await morph(p, 'L', '#ffd76a'); bigChar(p.x, p.y, '龙', '#ffd76a');
+      await sleep(650);
+      logLine('一枚棋子化成了龙');
+    } },
+
+  /* ---------- 谋 ---------- */
+  { id: 'adcc', name: '暗度陈仓', cost: 2, cat: '谋', glyph: '仓', color: '#b08cff', short: '己方一子瞬移到任意空位',
+    desc: '选己方一枚棋子，再选棋盘上任意一个空位，它就悄悄出现在那里。到位后当回合歇一手。', lore: '韩信明修栈道，暗度陈仓，一夜之间出现在关中。',
+    steps: [{ kind: 'own', hint: '选己方一枚棋子' }, { kind: 'empty', hint: '再点一个空位落脚' }],
+    ai: s => {
+      const p = best(mine(s).filter(q => q.type !== 'K' && !q.frozen), q => VAL[q.type] + rand(0, 30)); if (!p) return null;
+      const em = []; for (let r = s === 'r' ? 0 : 5; r <= (s === 'r' ? 4 : 9); r++) for (let c = 0; c < COLS; c++) if (!B[r][c]) em.push({ r, c });
+      return em.length ? [{ r: p.r, c: p.c }, pick(em)] : null;
+    },
+    async run(s, [a, b]) {
+      const p = B[a.r][a.c]; if (!p || p.side !== s || B[b.r][b.c]) return;
+      setTint('#1a0a2a', .4); sfx.whoosh(); smoke(p.x, p.y);
+      put(p, b.r, b.c); p.tired = true;
+      await tween(p, { scale: 0, alpha: 0 }, .2, easeIn);
+      p.x = cx(b.c); p.y = cy(b.r);
+      await sleep(260);
+      smoke(p.x, p.y); sfx.pop(); ring(p.x, p.y, '#b08cff', 70, .4, 3);
+      await tween(p, { scale: 1, alpha: 1 }, .25, easeBack);
+      shake(8); await sleep(350);
+      logLine(`${CH[s][p.type]}悄悄换了位置`);
+    } },
+  { id: 'ldtj', name: '李代桃僵', cost: 1, cat: '谋', glyph: '桃', color: '#ff9ecb', short: '帅被吃时由随机友军替死',
+    desc: '给自己的将帅安排一个替身：下次将帅要被吃时，随机一枚友军和它换位，替它去死。', lore: '三十六计第十一计。乐府诗：虫来啮桃根，李树代桃僵。',
+    can: s => !S.sub[s], ai: s => S.sub[s] ? null : [],
+    async run(s) {
+      const k = king(s); if (!k) return;
+      S.sub[s] = true; setTint('#4a0a2a', .3); sfx.magic();
+      for (let i = 0; i < 70; i++) { const a = rand(0, TAU), d = rand(30, 150); P({ x: k.x + Math.cos(a) * d, y: k.y + Math.sin(a) * d - 60, vx: -Math.cos(a) * d * .9 + rand(-20, 20), vy: -Math.sin(a) * d * .9 + 70, life: rand(.7, 1.3), size: rand(4, 8), end: .6, color: pick(['#ffb3d1', '#ff7aa8', '#ffe0ec']), shape: 'leaf', rot: rand(0, 6), vr: rand(-6, 6), add: false, delay: rand(0, .3) }); }
+      ring(k.x, k.y, '#ff9ecb', 110, .6, 5); bigChar(k.x, k.y, '替', '#ff9ecb'); refreshUI();
+      await sleep(800);
+      logLine('将帅有了替身');
+    } },
+  { id: 'yfdg', name: '一夫当关', cost: 2, cat: '谋', glyph: '关', color: '#ffe08a', short: '己方一子无敌 3 回合',
+    desc: '选己方一枚棋子镇守：对方接下来 3 个回合吃不掉它，技能也伤不到它。', lore: '李白《蜀道难》：一夫当关，万夫莫开。',
+    steps: [{ kind: 'own', hint: '选己方一枚棋子镇守' }],
+    ai: s => { const p = best(mine(s).filter(q => !q.shield && q.type !== 'K'), q => VAL[q.type]); return p ? [{ r: p.r, c: p.c }] : null; },
+    async run(s, [t]) {
+      const p = B[t.r][t.c]; if (!p || p.side !== s) return;
+      p.shield = 3; setTint('#3a2a00', .3); sfx.clank(); pillar(p.x, p.y, '#ffe08a', .6, 50); ring(p.x, p.y, '#ffe08a', 130, .5, 6); shake(12); bigChar(p.x, p.y, '关', '#ffe08a');
+      await sleep(600);
+      logLine(`${CH[s][p.type]}无敌 3 回合`);
+    } },
+  { id: 'szdt', name: '守株待兔', cost: 1, cat: '谋', glyph: '兔', color: '#a7e86b', short: '埋树桩，敌子踩上即撞死',
+    desc: '在一个空位埋下树桩。敌方棋子走到这格就一头撞死，将帅除外。树桩大家都看得见，就看对面记不记得。', lore: '宋国人捡到一只撞死在树桩上的兔子，从此天天守着树桩等。',
+    steps: [{ kind: 'empty', hint: '选一个空位埋树桩' }],
+    ai: s => { const em = []; for (const r of (s === 'r' ? [5, 6, 7] : [2, 3, 4])) for (let c = 0; c < COLS; c++) if (!B[r][c] && !S.traps.some(t => t.r === r && t.c === c)) em.push({ r, c }); return em.length ? [pick(em)] : null; },
+    async run(s, [t]) {
+      if (B[t.r][t.c]) return;
+      const tr = { r: t.r, c: t.c, side: s, s: 0 }; S.traps.push(tr); sfx.pop(); tween(tr, { s: 1 }, .3, easeBack);
+      burst(cx(t.c), cy(t.r), { n: 16, colors: ['#58d26a', '#a7e86b', '#8a6a44'], spd: [60, 240], life: [.4, .8], shape: 'leaf', size: [4, 8], add: false, g: 300, end: 1 });
+      floatText(cx(t.c), cy(t.r) - 34, '坐等兔子', '#a7e86b', 24);
+      await sleep(550);
+      logLine('埋下一个树桩');
+    } },
+  /* ---------- 第二批：整活、变身、回气、过牌 ---------- */
+  { id: 'qmlw', name: '群魔乱舞', cost: 10, cat: '乱', glyph: '魔', color: '#c04aff', short: '随机连放 6～10 张牌，七成帮你三成帮对面',
+    desc: '请神容易送神难：随机连续发动 6 到 10 张成语牌，放哪张、打谁，全看天意。每一张有七成机会算你放的，三成机会算对手放的——妖魔不认主。占便宜的时候别放，要翻盘的时候再赌。', lore: '一群妖魔鬼怪乱跳乱舞。出自赵朴初的词，形容坏人猖狂。',
+    ai: s => material(s) <= material(opp(s)) + 30 ? [] : null,
+    async run(s) {
+      const n = 6 + Math.floor(lrand() * 5), vb = bounds(), TINT = '#2a0a4a';
+      setTint(TINT, .5); sfx.rumble(); shake(14);
+      const bg = addFx({ life: 999, draw() {}, upd(t, dt) {
+        for (let i = 0; i < dt * 18; i++) P({ x: rand(vb.x0, vb.x1), y: vb.y1 + 20, vx: rand(-40, 40), vy: -rand(120, 340), life: rand(1.2, 2.4), size: rand(16, 34), end: 1.3, color: pick(['#c04aff', '#ff4ad0', '#7a4aff', '#4affd0']), shape: 't', text: pick(['魔', '乱', '舞', '妖', '鬼']), alpha: .5, fade: 'late' });
+      } });
+      floatText(W / 2, H / 2, `这次放 ${n} 张`, '#e6b8ff', 40);
+      await sleep(900);
+      let done = 0;
+      for (let i = 0; i < n && !S.winner; i++) {
+        const who = lrand() < .7 ? s : opp(s);                 // 妖魔不认主：三成机会替对手放
+        const pool = SKILLS.filter(k => !k.tok && k.id !== 'qmlw' && k.id !== 'dsxp' && (!k.can || k.can(who)));
+        const sk = lpick(pool), picks = randPicks(sk, who);
+        if (!picks) continue;
+        await miniTitle(sk, `群魔乱舞　第 ${i + 1} / ${n} 张　算${pname(who)}的`);
+        logLine(`　乱舞第 ${i + 1} 张：<span class="${who}">${esc(pname(who))}</span> 的 <em>${sk.name}</em>`);
+        await sk.run(who, picks); done++;
+        setTint(TINT, .5); refreshUI();
+        await sleep(180);
+      }
+      bg.life = 0; flash('#e6b8ff', .5, 320); shake(18); sfx.gong();
+      await sleep(500);
+      logLine(`群魔乱舞一共放了 ${done} 张牌`);
+    } },
+  { id: 'btxd', name: '冰天雪地', cost: 6, cat: '乱', glyph: '冰', color: '#8fe0ff', short: '敌方全体冻住 1 回合',
+    desc: '寒潮过境，敌方所有棋子（将帅也算）全部冻成冰坨，对方下个回合一步都走不了。牌还是能出的。', lore: '到处是冰和雪，形容冷到了极点。',
+    can: s => foes(s).some(p => !p.shield), ai: s => foes(s).length >= 6 ? [] : null,
+    async run(s) {
+      const ts = foes(s).filter(p => !p.shield).sort((a, b) => a.x - b.x || a.y - b.y), vb = bounds();
+      setTint('#0a3a5a', .42); sfx.wind();
+      for (let i = 0; i < 170; i++) P({ x: rand(vb.x0, vb.x1), y: vb.y0 - rand(10, 300), vx: rand(-60, 60), vy: rand(160, 420), life: rand(1.4, 2.6), size: rand(1.5, 4.5), end: 1, color: pick(['#fff', '#d8f4ff', '#a8e4ff']), delay: rand(0, .9), fade: 'late' });
+      await sleep(600);
+      let i = 0;
+      for (const p of ts) {
+        p.frozen = Math.max(p.frozen, 1); p.ice = 1;
+        ring(p.x, p.y, '#bff0ff', 46, .3, 3); burst(p.x, p.y, { n: 6, colors: ['#fff', '#bff0ff'], spd: [40, 170], life: [.3, .6], size: [2, 4], shape: 'r' });
+        if (i++ % 2 === 0) sfx.ice(); shake(4); await sleep(55);
+      }
+      hitstop(.05); flash('#dff6ff', .55, 320); shake(20); kick(.05); sfx.crash(); bigChar(W / 2, H / 2, '冰', '#8fe0ff');
+      await sleep(750);
+      logLine(`敌方 ${ts.length} 子被冻住 1 回合`);
+    } },
+  { id: 'hpjs', name: '黄袍加身', cost: 6, cat: '势', glyph: '皇', color: '#ffcf40', short: '己方将帅永久变身为"皇"',
+    desc: '披上黄袍，你的将帅永久变身成"皇"：走法变成车加马（不蹩腿），九宫关不住它，可以御驾亲征满盘杀。天命护体还在，技能照样伤不到它。风险自负：它被吃掉你还是输。', lore: '陈桥兵变，部下把黄袍披在赵匡胤身上，拥他当了皇帝。',
+    can: s => { const k = king(s); return !!k && k.form !== 'e'; }, why: () => '已经是皇了', ai: s => { const k = king(s); return k && k.form !== 'e' ? [] : null; },
+    async run(s) {
+      const k = king(s); if (!k) return;
+      setTint('#4a3400', .45); sfx.charge();
+      for (let i = 0; i < 90; i++) { const a = i * .5; P({ x: k.x + Math.cos(a) * 150, y: k.y + Math.sin(a) * 150, vx: -Math.cos(a) * 250 - Math.sin(a) * 110, vy: -Math.sin(a) * 250 + Math.cos(a) * 110, life: .56, size: rand(3, 6), color: pick(['#ffcf40', '#fff3b0', '#ff9a3c']), delay: i * .006 }); }
+      await sleep(640);
+      hitstop(.07); flash('#ffe9a0', .6, 320); shake(26); kick(.08); sfx.fanfare(); sfx.gong();
+      pillar(k.x, k.y, '#ffcf40', .9, 70);
+      for (let i = 0; i < 3; i++) ring(k.x, k.y, '#ffcf40', 120 + i * 90, .5 + i * .15, 6);
+      await reform(k, 'e', 0, '#ffcf40'); bigChar(k.x, k.y, '皇', '#ffcf40');
+      floatText(k.x, k.y - 46, '御驾亲征', '#ffe9a0', 30); refreshUI();
+      await sleep(850);
+      logLine(`${CH[s].K}披上黄袍，变身为皇`);
+    } },
+  { id: 'mheg', name: '沐猴而冠', cost: 5, cat: '乱', glyph: '猴', color: '#e09a50', short: '敌方将帅变成猴子 3 回合',
+    desc: '给对面的将帅扣一顶帽子，它就变成一只猴子，持续 3 个回合：每个回合一开始，它先自己乱蹿到两格以内的随机空位，九宫也关不住。猴子走法是八方各一格，不会飞将；变回来以后就是普通将帅，黄袍也没了。', lore: '《史记》里有人笑项羽：猴子洗了澡戴上帽子，终究还是猴子。',
+    can: s => { const k = king(opp(s)); return !!k && k.form !== 'm' && !k.shield; }, why: () => '它已经是猴子了，或者有人护着',
+    ai: s => { const k = king(opp(s)); return k && k.form !== 'm' && !k.shield ? [] : null; },
+    async run(s) {
+      const k = king(opp(s)); if (!k || k.shield) return;
+      setTint('#3a2408', .4); sfx.whistle();
+      const X = k.x, Y = k.y;
+      addFx({ life: .46, draw(c, t) {
+        const y = lerp(Y - 430, Y - 24, easeIn(Math.min(1, t / .46)));
+        c.fillStyle = '#1a1208'; c.strokeStyle = '#ffcf40'; c.lineWidth = 2;
+        c.beginPath(); c.moveTo(X - 22, y); c.lineTo(X + 22, y); c.lineTo(X + 14, y - 24); c.lineTo(X - 14, y - 24); c.closePath(); c.fill(); c.stroke();
+        c.fillRect(X - 32, y - 2, 64, 6);
+      } });
+      await sleep(460);
+      shake(12); sfx.bonk(); smoke(X, Y, ['#c8a070', '#8a6a44', '#e0c8a0'], 22);
+      await reform(k, 'm', 3, '#e09a50'); sfx.monkey();
+      bigChar(X, Y, '猴', '#e09a50'); floatText(X, Y - 46, '吱吱！', '#ffd76a', 30);
+      await sleep(800);
+      logLine(`${CH[k.side].K}变成了猴子，持续 3 回合`);
+    } },
+  { id: 'gzyz', name: '孤注一掷', cost: 3, n: 1, cat: '乱', glyph: '赌', color: '#ffd24a', short: '掷铜钱：吉，杀敌 3 子；凶，自损 3 子',
+    desc: '把家底全押上，掷一枚铜钱。吉：对方随机 3 枚棋子当场阵亡。凶：你自己随机 3 枚棋子阵亡。一半一半，愿赌服输。', lore: '赌徒把所有的钱押在最后一把上。出自《宋史·寇准传》。',
+    ai: s => material(s) < material(opp(s)) ? [] : null,
+    async run(s) {
+      const win = lrand() < .5;
+      setTint('#2a2000', .5); sfx.coin(); coinFx(win);
+      for (let i = 0; i < 5; i++) { await sleep(230); sfx.tick(); }
+      await sleep(200);
+      hitstop(.06); shake(18); sfx.coin(); flash(win ? '#fff3b0' : '#ff5a4a', .45, 260);
+      floatText(W / 2, H / 2 + 110, win ? '吉！对面遭殃' : '凶！自食其果', win ? '#ffe9a0' : '#ff8a7a', 34);
+      await sleep(700);
+      const ts = lshuffle(targets(win ? s : opp(s))).slice(0, 3);
+      for (const p of ts) { bolt(p.x + rand(-60, 60), bounds().y0 - 30, p.x, p.y, '#ffd24a'); kill(p, 'shatter'); shake(13); sfx.thud(); await sleep(210); }
+      await sleep(450);
+      logLine(win ? `赌赢了，对方阵亡 ${ts.length} 子` : `赌输了，自损 ${ts.length} 子`);
+    } },
+  { id: 'hbcj', name: '画饼充饥', cost: 1, n: 1, cat: '乱', glyph: '饼', color: '#f0c070', short: '往对手手里塞 2 张废牌',
+    desc: '画两张大饼塞进对手手里。饼是 0 费的废牌，打出去什么都不会发生，但是占手牌位：他手牌一满，新抽的牌就得烧掉。', lore: '《三国志》：名如画地作饼，不可啖也。',
+    can: s => S.hand[opp(s)].length < HAND_MAX, why: () => '对手的手牌已经满了，塞不进去', ai: s => S.hand[opp(s)].length >= 4 && S.hand[opp(s)].length < HAND_MAX ? [] : null,
+    async run(s) {
+      const o = opp(s), [x, y] = kingXY(o); let n = 0;
+      setTint('#3a2a0a', .3); sfx.whistle();
+      await sleep(300);
+      for (let i = 0; i < 2 && S.hand[o].length < HAND_MAX; i++) {
+        S.hand[o].push({ uid: o + (++S.drawn[o]), id: 'bing' }); n++;
+        refreshFrom(o === me ? 'op' : ''); sfx.pop();
+        floatText(x + (i ? 30 : -30), y - 40, '饼', '#f0c070', 38); ring(x, y, '#f0c070', 60, .3, 3);
+        await sleep(400);
+      }
+      await sleep(350);
+      logLine(`往对手手里塞了 ${n} 张画饼`);
+    } },
+  { id: 'bing', name: '画饼', cost: 0, tok: true, cat: '废', glyph: '饼', color: '#b8a888', short: '废牌：打出去什么都不会发生',
+    desc: '对手画给你的饼。0 费，打出去什么都不会发生，只是腾出一个手牌位。拿来垫"对牛弹琴"倒是正好。', lore: '饼是画的，气是真的。',
+    ai: s => S.hand[s].length >= 6 ? [] : null,
+    async run(s) {
+      const [x, y] = kingXY(s);
+      sfx.bonk(); floatText(x, y - 40, '饼是画的，吃不饱', '#d8c8a8', 26); smoke(x, y, ['#c8b28a', '#8a7454'], 8);
+      await sleep(850);
+      logLine('把画饼扔了，什么都没发生');
+    } },
+  { id: 'yjxr', name: '养精蓄锐', cost: 1, cat: '谋', glyph: '蓄', color: '#6ad0ff', short: '立刻回 3 点气',
+    desc: '歇一口气：立刻回复 3 点气，可以超过本回合的上限（最多 10 点）。花 1 赚 3，净赚 2 点。', lore: '养足精神，积蓄锐气，等着干一票大的。',
+    ai: s => S.hand[s].some(c => { const k = SK[c.id].cost; return c.id !== 'yjxr' && k > S.mana[s] - 1 && k <= S.mana[s] + 2; }) ? [] : null,
+    async run(s) {
+      const [x, y] = kingXY(s), gain = Math.min(3, 10 - S.mana[s]);
+      S.mana[s] += gain; setTint('#06304a', .3); sfx.magic();
+      for (let i = 0; i < 14; i++) { const a = rand(0, TAU), d = rand(140, 240); orb(x + Math.cos(a) * d, y + Math.sin(a) * d, x, y, i * .04, '#6ad0ff'); }
+      await sleep(640);
+      ring(x, y, '#6ad0ff', 120, .5, 5); floatText(x, y - 44, `气 +${gain}`, '#9fe4ff', 32); sfx.pop(); refreshUI();
+      await sleep(600);
+      logLine(`回了 ${gain} 点气`);
+    } },
+  { id: 'jzey', name: '竭泽而渔', cost: 0, n: 1, cat: '谋', glyph: '渔', color: '#3ac0c0', short: '气立刻回满，下回合没气',
+    desc: '把池塘抽干了捞鱼：气珠立刻回满，这回合可以再浪一轮。代价是下个回合你一点气都没有。', lore: '《吕氏春秋》：竭泽而渔，岂不获得？而明年无鱼。',
+    can: s => !S.owe[s] && S.mana[s] < S.maxMana[s], why: s => S.owe[s] ? '池塘已经抽干过了' : '气是满的，先花掉再说',
+    ai: s => S.mana[s] <= 1 && S.maxMana[s] >= 5 && S.hand[s].length >= 3 ? [] : null,
+    async run(s) {
+      const [x, y] = kingXY(s), vb = bounds();
+      S.mana[s] = Math.max(S.mana[s], S.maxMana[s]); S.owe[s] = 1;
+      setTint('#063a3a', .35); sfx.drain();
+      for (let i = 0; i < 70; i++) { const sx = rand(vb.x0, vb.x1), sy = rand(vb.y0, vb.y1), L = rand(.5, .8); P({ x: sx, y: sy, vx: (x - sx) / L, vy: (y - sy) / L, life: L, size: rand(3, 7), end: .3, color: pick(['#3ac0c0', '#9ff0f0', '#fff']), delay: rand(0, .25) }); }
+      await sleep(900);
+      flash('#aaf0f0', .3, 200); ring(x, y, '#3ac0c0', 160, .5, 6); floatText(x, y - 44, '气回满了', '#9ff0f0', 32); sfx.pop(); shake(8); refreshUI();
+      await sleep(750);
+      floatText(x, y - 44, '下回合没气', '#ff9a7a', 24);
+      await sleep(450);
+      logLine('气回满了，下个回合没有气');
+    } },
+  { id: 'wzsy', name: '无中生有', cost: 2, cat: '谋', glyph: '生', color: '#b8f08a', short: '抽 2 张牌',
+    desc: '凭空变出两张牌：从牌库抽 2 张。手牌满了的话，多出来的会被烧掉。', lore: '三十六计第七计。《老子》：天下万物生于有，有生于无。',
+    ai: s => S.hand[s].length <= 6 ? [] : null,
+    async run(s) {
+      const [x, y] = kingXY(s);
+      setTint('#123a0a', .3); sfx.magic();
+      ring(x, y, '#b8f08a', 110, .5, 4); burst(x, y, { n: 24, colors: ['#b8f08a', '#fff', '#e8ffb0'], spd: [60, 300], life: [.4, .9], size: [2, 5] });
+      await sleep(380);
+      const got = await drawCards(s, 2);
+      await sleep(300);
+      logLine(`抽了 ${got} 张牌`);
+    } },
+  { id: 'pzyy', name: '抛砖引玉', cost: 1, cat: '谋', glyph: '玉', color: '#7af0c0', short: '从牌库翻出一张 5 费以上的大招',
+    desc: '扔一块砖出去，换一块玉回来：从你的牌库里随机翻出一张 5 费以上的大招，直接拿到手上。牌库里没有大招了，就改成抽 1 张。', lore: '三十六计第十七计：先抛出不值钱的砖，引出别人值钱的玉。',
+    ai: s => S.hand[s].length <= 6 ? [] : null,
+    async run(s) {
+      const dk = S.deck[s], idx = [], [x, y] = kingXY(s);
+      dk.forEach((id, i) => { if (SK[id] && SK[id].cost >= 5) idx.push(i); });
+      setTint('#063a2a', .3); sfx.thud();
+      burst(x, y, { n: 10, colors: ['#a0522d', '#8a4a2a', '#c06a3a'], spd: [200, 440], life: [.5, .8], size: [5, 9], shape: 'r', g: 900, add: false, end: .6 });
+      await sleep(520);
+      if (!idx.length) { await drawCards(s, 1); logLine('牌库里没有大招了，改抽 1 张'); return; }
+      const id = dk.splice(lpick(idx), 1)[0], card = { uid: s + (++S.drawn[s]), id }, full = S.hand[s].length >= HAND_MAX;
+      if (!full) S.hand[s].push(card);
+      refreshUI(); sfx.magic(); pillar(x, y, '#7af0c0', .6, 40);
+      floatText(x, y - 44, s === me ? `引来 ${SK[id].name}` : '引来一张大招', '#aaffdd', 26);
+      await sleep(800);
+      if (full) burnNote(s, card);
+      logLine('从牌库翻出一张大招');
+    } },
+  { id: 'ssqy', name: '顺手牵羊', cost: 2, cat: '谋', glyph: '羊', color: '#f0e0b0', short: '偷对手一张随机手牌',
+    desc: '路过对面手边，顺走一张：随机偷对手一张手牌，归你用。你手牌满了的话，偷来的直接烧掉。', lore: '三十六计第十二计：微隙在所必乘，微利在所必得。',
+    can: s => S.hand[opp(s)].length > 0, why: () => '对手手里没有牌', ai: s => S.hand[opp(s)].length > 0 && S.hand[s].length < HAND_MAX ? [] : null,
+    async run(s) {
+      const o = opp(s), hnd = S.hand[o]; if (!hnd.length) return;
+      const [ex, ey] = kingXY(o), [x, y] = kingXY(s);
+      setTint('#3a300a', .3); sfx.whistle();
+      for (let i = 0; i < 8; i++) orb(ex, ey, x, y, .15 + i * .05, '#f0e0b0');
+      await sleep(480);
+      const card = hnd.splice(Math.floor(lrand() * hnd.length), 1)[0], full = S.hand[s].length >= HAND_MAX;
+      if (o === me) flyCardToOp(card.uid);
+      if (!full) S.hand[s].push(card);
+      refreshFrom(s === me ? 'op' : ''); sfx.draw();
+      floatText(ex, ey - 44, '牌被顺走了', '#f0e0b0', 26);
+      await sleep(800);
+      if (full) burnNote(s, card);
+      logLine(`顺走一张<em>${SK[card.id].name}</em>`);
+    } },
+  { id: 'tlhz', name: '偷梁换柱', cost: 4, cat: '谋', glyph: '换', color: '#d0a0ff', short: '和对手交换全部手牌',
+    desc: '趁对面不注意，把两边的手牌整个对调：他的归你，你的归他。手里一把烂牌、对面攒了一手好牌的时候特别解气。', lore: '三十六计第二十五计：暗中抽换对方的主力。',
+    ai: s => S.hand[opp(s)].length >= S.hand[s].length + 1 ? [] : null,
+    async run(s) {
+      const [x, y] = kingXY(s), [ex, ey] = kingXY(opp(s));
+      setTint('#2a0a4a', .35); sfx.whoosh();
+      for (let i = 0; i < 10; i++) { orb(x, y, ex, ey, i * .05, '#d0a0ff'); orb(ex, ey, x, y, i * .05, '#ffe3a8'); }
+      for (const c of S.hand[me].slice()) flyCardToOp(c.uid);
+      await sleep(560);
+      const t = S.hand.r; S.hand.r = S.hand.b; S.hand.b = t;
+      refreshFrom('op'); sfx.magic(); shake(10); flash('#e8d0ff', .3, 220);
+      await sleep(850);
+      logLine('双方手牌整个对调');
+    } },
+  { id: 'dsxp', name: '东施效颦', cost: 3, n: 1, cat: '谋', glyph: '颦', color: '#ff9ac0', short: '照抄对手上一张牌，目标随机',
+    desc: '对手上一张打的什么牌，你照着再放一遍，效果算你的。可惜学得不像：需要选目标的牌，目标是随机的。', lore: '《庄子》：西施心口疼皱着眉，邻居丑女东施学她，把人都吓跑了。',
+    can: s => { const sk = SK[S.lastCard[opp(s)]]; return !!sk && (!sk.can || sk.can(s)); },
+    why: s => S.lastCard[opp(s)] ? '对手上一张牌你现在学不了' : '对手还没出过牌，没得抄', ai: () => [],
+    async run(s) {
+      const sk = SK[S.lastCard[opp(s)]], [x, y] = kingXY(s); if (!sk) return;
+      setTint('#4a0a2a', .3); sfx.whistle();
+      floatText(x, y - 44, '这个我也会！', '#ffc0da', 28); ring(x, y, '#ff9ac0', 120, .5, 4);
+      await sleep(650);
+      const picks = (!sk.can || sk.can(s)) ? randPicks(sk, s) : null;
+      if (!picks) { floatText(x, y - 44, '学不来', '#ffc0da', 28); sfx.bonk(); await sleep(650); logLine('没学成'); return; }
+      await miniTitle(sk, '东施效颦　照抄');
+      logLine(`　照抄了 <em>${sk.name}</em>`);
+      await sk.run(s, picks);
+    } },
+  { id: 'dntq', name: '对牛弹琴', cost: 2, n: 1, cat: '谋', glyph: '琴', color: '#9ad0a0', short: '对手打出的下一张牌失效',
+    desc: '先给对面弹上一曲：对手接下来打出的第一张牌直接失效，气照扣，牌白扔。对面看得见这个标记，就看他舍不舍得拿小牌来垫。', lore: '公明仪对着牛弹琴，牛只管低头吃草。',
+    can: s => !S.cow[opp(s)], why: () => '已经对它弹过琴了', ai: s => S.hand[opp(s)].length >= 2 ? [] : null,
+    async run(s) {
+      const o = opp(s), [ex, ey] = kingXY(o), [x, y] = kingXY(s);
+      S.cow[o] = 1; setTint('#0a2a14', .35); sfx.guqin();
+      for (let i = 0; i < 16; i++) P({ x, y, vx: (ex - x) / 1.1 + rand(-40, 40), vy: (ey - y) / 1.1 + rand(-40, 40), life: 1.1, size: rand(18, 28), end: 1, color: pick(['#9ad0a0', '#d8ffd8', '#fff']), shape: 't', text: pick(['♪', '♫']), add: false, delay: i * .05, fade: 'late' });
+      await sleep(1100);
+      floatText(ex, ey - 44, '哞？', '#d8ffd8', 36); sfx.moo(); refreshUI();
+      await sleep(800);
+      logLine('对手打出的下一张牌会失效');
+    } },
+];
+const SK = Object.fromEntries(SKILLS.map(s => [s.id, s]));
+const RAR = ['废牌', '凡品', '上品', '珍品', '绝品'];
+const rarOf = sk => sk.tok ? 0 : sk.cost >= 7 ? 4 : sk.cost >= 5 ? 3 : sk.cost >= 3 ? 2 : 1;
+// 牌库 53 张：默认 3 费以内的各两张，其余各一张；牌上写了 n 的按 n 算；衍生的废牌（tok）不进牌库
+function deckList() { const d = []; for (const sk of SKILLS) { if (sk.tok) continue; const n = sk.n || (sk.cost <= 3 ? 2 : 1); for (let i = 0; i < n; i++) d.push(sk.id); } return d; }
+
+/* ================= 卡牌建模：牌面插画现场画，牌身是正反两面的立体牌 ================= */
+function dark(hex, k) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgb(${Math.round(((n >> 16) & 255) * k)},${Math.round(((n >> 8) & 255) * k)},${Math.round((n & 255) * k)})`;
+}
+const blob = (c, x, y, r, col) => { const gr = c.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); };
+const flamesM = (c, w, h, cols, n = 26) => { c.globalCompositeOperation = 'lighter'; for (let i = 0; i < n; i++) blob(c, rand(0, w), h - rand(0, h * .7), rand(14, 46), pick(cols)); c.globalCompositeOperation = 'source-over'; };
+const wavesM = (c, w, h, cols) => { for (let k = 0; k < 5; k++) { const y0 = h * (.32 + k * .15); c.fillStyle = cols[k % cols.length]; c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w; x += 10) c.lineTo(x, y0 + Math.sin(x * .035 + k * 1.7) * 14 + Math.sin(x * .012 + k) * 8); c.lineTo(w, h); c.closePath(); c.fill(); } };
+const swirlM = (c, w, h, cols, n = 150) => { c.globalCompositeOperation = 'lighter'; for (let i = 0; i < n; i++) { const a = i * .21, r = 6 + i * .95; blob(c, w / 2 + Math.cos(a) * r, h / 2 + Math.sin(a) * r * .62, 3 + i * .05, pick(cols)); } c.globalCompositeOperation = 'source-over'; };
+const ringsM = (c, w, h, col, n = 5) => { c.strokeStyle = col; for (let i = 1; i <= n; i++) { c.globalAlpha = .8 - i * .13; c.lineWidth = 8 - i; c.beginPath(); c.arc(w / 2, h / 2, i * 27, 0, TAU); c.stroke(); } c.globalAlpha = 1; };
+const scatterM = (c, w, h, n, fn) => { for (let i = 0; i < n; i++) { c.save(); c.translate(rand(0, w), rand(0, h)); c.rotate(rand(0, TAU)); fn(c, i); c.restore(); } };
+const strokeM = (c, pts, col, lw) => { c.strokeStyle = col; c.lineWidth = lw; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.stroke(); };
+const MOTIF = {
+  wjqf(c, w, h) { for (let i = 0; i < 18; i++) { const x = rand(-40, w), y = rand(-30, h - 20), L = rand(50, 90); strokeM(c, [[x, y], [x + L * .5, y + L]], 'rgba(255,235,200,.55)', 2.5); strokeM(c, [[x + L * .5 - 9, y + L - 5], [x + L * .5, y + L], [x + L * .5 + 2, y + L - 11]], 'rgba(255,255,255,.7)', 2.5); } },
+  hsly(c, w, h) { c.fillStyle = '#1a0c06'; for (let i = 0; i < 4; i++) { const x = 30 + i * 85; c.beginPath(); c.moveTo(x, h); c.lineTo(x + 40, h - 70); c.lineTo(x + 80, h); c.fill(); } flamesM(c, w, h, ['rgba(255,90,0,.5)', 'rgba(255,190,40,.4)', 'rgba(255,40,0,.4)']); },
+  tsyd(c, w, h) { [['#4a463f', .5], ['#2f2c27', .66], ['#15130f', .84]].forEach(([f, y], k) => { c.fillStyle = f; c.beginPath(); c.moveTo(0, h); let x = 0; while (x <= w + 30) { c.lineTo(x, h * y - rand(0, 40) - (Math.abs(x - w / 2) < 80 ? 80 - k * 22 : 0)); x += rand(22, 44); } c.lineTo(w, h); c.fill(); }); },
+  ltwj(c, w, h) { for (let i = 0; i < 9; i++) blob(c, rand(0, w), rand(0, h * .35), rand(40, 80), 'rgba(20,30,70,.8)'); c.shadowColor = '#8fc8ff'; c.shadowBlur = 18; for (let k = 0; k < 2; k++) { const pts = []; let x = w * (.25 + k * .5), y = 0; while (y < h) { pts.push([x, y]); x += rand(-34, 34); y += rand(18, 36); } strokeM(c, pts, 'rgba(235,245,255,.9)', 3.5); } },
+  hsqj(c, w, h) { for (let i = 0; i < 12; i++) { const y = rand(10, h - 10); strokeM(c, [[rand(0, w * .4), y], [rand(w * .6, w), y]], 'rgba(255,220,140,.25)', rand(1, 3)); } c.shadowColor = '#ffc857'; c.shadowBlur = 22; c.strokeStyle = 'rgba(255,245,210,.9)'; c.lineWidth = 15; c.lineCap = 'round'; c.beginPath(); c.arc(w * .1, h * .5, w * .68, -.42, .42); c.stroke(); },
+  srpz(c, w, h) { for (let i = 0; i < 6; i++) { const x = 20 + i * 58 + rand(-8, 8), bw = rand(16, 24); c.fillStyle = pick(['#2f7a3a', '#3f9a4a', '#256a30']); c.fillRect(x, 0, bw, h); c.fillStyle = 'rgba(0,0,0,.4)'; for (let y = rand(20, 50); y < h; y += rand(40, 60)) c.fillRect(x - 2, y, bw + 4, 4); } c.shadowColor = '#fff'; c.shadowBlur = 24; strokeM(c, [[w / 2 + 6, -10], [w / 2 - 6, h + 10]], 'rgba(255,255,255,.95)', 5); },
+  cmjb(c, w, h) { for (let i = 0; i < 70; i++) { const x = rand(0, w), hh = rand(40, 130); c.fillStyle = pick(['#2e9e48', '#58d26a', '#1f6a30', '#a7e86b']); c.beginPath(); c.moveTo(x - 4, h); c.quadraticCurveTo(x + rand(-14, 14), h - hh * .6, x + rand(-18, 18), h - hh); c.lineTo(x + 4, h); c.fill(); } },
+  zlwm(c, w, h) { const br = (x, y, a, L, d) => { if (d > 4) return; const x2 = x + Math.cos(a) * L, y2 = y + Math.sin(a) * L; strokeM(c, [[x, y], [x2, y2]], 'rgba(255,200,235,.75)', 6 - d); br(x2, y2, a - .5, L * .68, d + 1); br(x2, y2, a + .45, L * .68, d + 1); }; br(w * .36, h, -1.9, 64, 0); br(w * .64, h, -1.25, 64, 0); },
+  tfdf(c, w, h) { swirlM(c, w, h, ['rgba(208,122,255,.5)', 'rgba(255,255,255,.35)', 'rgba(255,200,90,.4)']); },
+  psdh(c, w, h) { wavesM(c, w, h, ['rgba(120,200,255,.5)', 'rgba(40,120,220,.7)', 'rgba(200,235,255,.5)', 'rgba(20,80,180,.8)', 'rgba(10,40,110,.9)']); },
+  dhls(c, w, h) { c.shadowColor = '#ff5a00'; c.shadowBlur = 20; for (let i = -1; i <= 1; i++) strokeM(c, [[w * .68 + i * 46, 14], [w * .5 + i * 46, h * .5], [w * .3 + i * 46, h - 14]], 'rgba(255,190,90,.85)', 9); },
+  dgxx(c, w, h) { c.fillStyle = 'rgba(200,40,40,.5)'; c.beginPath(); c.moveTo(0, 0); c.lineTo(w * .62, 0); c.lineTo(w * .38, h); c.lineTo(0, h); c.fill(); c.fillStyle = 'rgba(60,110,190,.5)'; c.beginPath(); c.moveTo(w * .62, 0); c.lineTo(w, 0); c.lineTo(w, h); c.lineTo(w * .38, h); c.fill(); strokeM(c, [[w * .62, 0], [w * .38, h]], 'rgba(255,255,255,.85)', 4); },
+  hdwl(c, w, h) { c.shadowColor = '#7aa8ff'; c.shadowBlur = 20; c.strokeStyle = '#06060c'; c.lineWidth = 16; c.lineCap = 'round'; c.beginPath(); c.arc(w / 2, h / 2, 86, .3, TAU - .1); c.stroke(); c.shadowBlur = 0; for (let i = -3; i <= 3; i++) strokeM(c, [[w / 2 + i * 26, 20], [w / 2 + i * 26, h - 20]], 'rgba(170,210,255,.55)', 5); },
+  fdcx(c, w, h) { for (let i = 0; i < 10; i++) blob(c, rand(0, w), rand(0, h * .6), rand(30, 60), 'rgba(90,60,140,.5)'); c.fillStyle = '#0c0a10'; c.beginPath(); c.arc(w / 2, h * .42, 88, .15, Math.PI - .15); c.fill(); for (let i = 0; i < 5; i++) strokeM(c, [[w * .28 + i * 30, h - 14], [w * .42 + i * 22, h - 52]], '#7a5226', 8); flamesM(c, w, h * .96, ['rgba(255,120,30,.45)'], 6); },
+  pfcz(c, w, h) { wavesM(c, w, h, ['rgba(140,20,16,.6)', 'rgba(90,10,10,.8)', 'rgba(200,60,40,.4)', 'rgba(60,6,6,.9)', 'rgba(30,4,4,.95)']); strokeM(c, [[w * .2, h * .42], [w * .34, h * .62], [w * .47, h * .58]], '#1a0c08', 12); strokeM(c, [[w * .55, h * .66], [w * .7, h * .62], [w * .82, h * .36]], '#1a0c08', 12); flamesM(c, w, h, ['rgba(255,200,90,.3)'], 10); },
+  blcx(c, w, h) { c.fillStyle = '#1c130c'; c.fillRect(0, 0, w, 70); for (let x = 0; x < w; x += 44) c.fillRect(x, 70, 26, 22); c.fillStyle = 'rgba(0,0,0,.35)'; for (let x = 10; x < w; x += 44) c.fillRect(x, 20, 2, 46); for (let i = 0; i < 6; i++) { const x = 30 + i * 54; blob(c, x, h - 26, 30, 'rgba(255,170,90,.5)'); c.fillStyle = '#c2201c'; c.beginPath(); c.arc(x, h - 26, 15, 0, TAU); c.fill(); } },
+  smcg(c, w, h) { blob(c, w * .8, h * .22, 70, 'rgba(230,225,255,.7)'); c.fillStyle = 'rgba(220,210,255,.7)'; c.font = '34px serif'; c.textAlign = 'center'; scatterM(c, w, h, 14, cc => cc.fillText(pick(['♪', '♫']), 0, 0)); },
+  ygzq(c, w, h) { ringsM(c, w, h, '#ff7a4a'); for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; strokeM(c, [[w / 2 + Math.cos(a) * 120, h / 2 + Math.sin(a) * 120], [w / 2 + Math.cos(a) * 190, h / 2 + Math.sin(a) * 190]], 'rgba(255,200,160,.5)', 4); } },
+  jtcl(c, w, h) { swirlM(c, w, h, ['rgba(216,176,112,.45)', 'rgba(140,106,68,.5)', 'rgba(255,230,180,.3)'], 190); },
+  hldj(c, w, h) { swirlM(c, w, h, ['rgba(255,215,106,.55)', 'rgba(255,154,60,.4)', 'rgba(255,255,220,.4)'], 170); },
+  adcc(c, w, h) { for (let i = 0; i < 14; i++) blob(c, rand(0, w), rand(0, h), rand(40, 80), 'rgba(110,80,170,.45)'); c.setLineDash([10, 12]); c.strokeStyle = 'rgba(230,215,255,.75)'; c.lineWidth = 4; c.beginPath(); c.moveTo(-10, h * .82); c.bezierCurveTo(w * .3, h * .2, w * .6, h * 1.0, w + 10, h * .22); c.stroke(); },
+  ldtj(c, w, h) { strokeM(c, [[-10, h * .8], [w * .3, h * .55], [w * .6, h * .5], [w + 10, h * .2]], '#3a1a12', 8); c.fillStyle = 'rgba(255,170,205,.8)'; scatterM(c, w, h, 46, cc => { cc.beginPath(); cc.ellipse(0, 0, rand(6, 11), rand(3, 5), 0, 0, TAU); cc.fill(); }); },
+  yfdg(c, w, h) { ringsM(c, w, h, 'rgba(255,224,138,.5)', 4); c.fillStyle = '#1a1208'; c.fillRect(w * .16, 30, 44, h); c.fillRect(w * .84 - 44, 30, 44, h); c.fillRect(w * .1, 22, w * .8, 26); c.strokeStyle = '#ffe08a'; c.lineWidth = 3; c.strokeRect(w * .1, 22, w * .8, 26); },
+  szdt(c, w, h) { blob(c, w * .22, h * .2, 60, 'rgba(240,250,210,.6)'); c.fillStyle = '#5a3a1c'; c.beginPath(); c.moveTo(w / 2 - 54, h * .6); c.lineTo(w / 2 - 66, h); c.lineTo(w / 2 + 66, h); c.lineTo(w / 2 + 54, h * .6); c.fill(); c.fillStyle = '#c79a5a'; c.beginPath(); c.ellipse(w / 2, h * .6, 54, 18, 0, 0, TAU); c.fill(); c.fillStyle = 'rgba(120,210,110,.75)'; scatterM(c, w, h, 22, cc => { cc.beginPath(); cc.ellipse(0, 0, 10, 4, 0, 0, TAU); cc.fill(); }); },
+  qmlw(c, w, h) { swirlM(c, w, h, ['rgba(192,74,255,.5)', 'rgba(255,74,208,.4)', 'rgba(74,255,208,.3)'], 170); c.fillStyle = 'rgba(255,255,255,.45)'; c.font = dfont(30); c.textAlign = 'center'; scatterM(c, w, h, 12, cc => cc.fillText(pick(['魔', '妖', '鬼', '乱']), 0, 0)); },
+  btxd(c, w, h) { for (let i = 0; i < 8; i++) { const x = rand(0, w), hh = rand(60, 150), bw = rand(18, 34); c.fillStyle = pick(['rgba(190,235,255,.55)', 'rgba(120,200,240,.5)', 'rgba(230,248,255,.6)']); c.beginPath(); c.moveTo(x - bw, h); c.lineTo(x, h - hh); c.lineTo(x + bw, h); c.fill(); } c.fillStyle = 'rgba(255,255,255,.8)'; scatterM(c, w, h, 40, cc => { cc.beginPath(); cc.arc(0, 0, rand(1.5, 3.5), 0, TAU); cc.fill(); }); },
+  hpjs(c, w, h) { for (let i = 0; i < 18; i++) { const a = -Math.PI / 2 + (i - 8.5) * .2; strokeM(c, [[w / 2, h * .95], [w / 2 + Math.cos(a) * 320, h * .95 + Math.sin(a) * 320]], 'rgba(255,220,110,.2)', 10); } c.fillStyle = '#b07c14'; c.beginPath(); c.moveTo(w * .28, h); c.lineTo(w * .36, h * .5); c.lineTo(w * .64, h * .5); c.lineTo(w * .72, h); c.fill(); c.fillStyle = '#ffd24a'; c.beginPath(); c.moveTo(w * .36, h * .5); c.lineTo(w * .32, h * .26); c.lineTo(w * .43, h * .4); c.lineTo(w * .5, h * .2); c.lineTo(w * .57, h * .4); c.lineTo(w * .68, h * .26); c.lineTo(w * .64, h * .5); c.fill(); },
+  mheg(c, w, h) { c.strokeStyle = 'rgba(90,60,30,.9)'; c.lineWidth = 9; c.lineCap = 'round'; c.beginPath(); c.moveTo(-10, 40); c.bezierCurveTo(w * .3, 100, w * .6, -10, w + 10, 60); c.stroke(); c.fillStyle = 'rgba(120,190,90,.7)'; scatterM(c, w, h * .5, 18, cc => { cc.beginPath(); cc.ellipse(0, 0, 14, 5, 0, 0, TAU); cc.fill(); }); c.fillStyle = '#1a1208'; c.fillRect(w * .37, h * .1, w * .26, h * .17); c.fillRect(w * .29, h * .26, w * .42, 7); c.strokeStyle = '#ffcf40'; c.lineWidth = 3; c.strokeRect(w * .37, h * .1, w * .26, h * .17); },
+  gzyz(c, w, h) { blob(c, w / 2, h / 2, 130, 'rgba(255,210,74,.45)'); for (const [x, y, r] of [[w * .28, h * .64, 40], [w * .7, h * .38, 52], [w * .58, h * .78, 30]]) { c.fillStyle = '#c8901c'; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); c.strokeStyle = '#ffe08a'; c.lineWidth = 4; c.stroke(); c.fillStyle = '#1a1206'; c.fillRect(x - r * .28, y - r * .28, r * .56, r * .56); } },
+  hbcj(c, w, h) { c.fillStyle = 'rgba(240,225,190,.14)'; c.fillRect(w * .14, h * .1, w * .72, h * .8); c.strokeStyle = 'rgba(240,225,190,.55)'; c.lineWidth = 3; c.strokeRect(w * .14, h * .1, w * .72, h * .8); c.setLineDash([9, 8]); c.strokeStyle = 'rgba(240,192,112,.95)'; c.lineWidth = 5; c.beginPath(); c.arc(w / 2, h / 2, 68, 0, TAU); c.stroke(); c.setLineDash([]); c.fillStyle = 'rgba(240,192,112,.7)'; for (let i = 0; i < 14; i++) { const a = rand(0, TAU), d = rand(0, 54); c.beginPath(); c.arc(w / 2 + Math.cos(a) * d, h / 2 + Math.sin(a) * d, 3, 0, TAU); c.fill(); } },
+  bing(c, w, h) { MOTIF.hbcj(c, w, h); },
+  yjxr(c, w, h) { ringsM(c, w, h, 'rgba(106,208,255,.55)', 5); c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; blob(c, w / 2 + Math.cos(a) * 112, h / 2 + Math.sin(a) * 80, 16, 'rgba(140,220,255,.7)'); } },
+  jzey(c, w, h) { c.fillStyle = '#3a2a16'; c.fillRect(0, h * .55, w, h * .45); for (let i = 0; i < 10; i++) { const pts = [[rand(0, w), h * .58]]; for (let k = 0; k < 4; k++) pts.push([pts[k][0] + rand(-30, 30), pts[k][1] + rand(14, 26)]); strokeM(c, pts, 'rgba(10,6,2,.8)', 2.5); } blob(c, w / 2, h * .64, 60, 'rgba(60,200,200,.6)'); c.fillStyle = 'rgba(200,255,250,.85)'; for (let i = 0; i < 3; i++) { const x = w * (.28 + i * .2), y = h * (.3 + (i % 2) * .12); c.beginPath(); c.ellipse(x, y, 20, 8, -.4, 0, TAU); c.fill(); c.beginPath(); c.moveTo(x + 15, y - 7); c.lineTo(x + 32, y - 20); c.lineTo(x + 30, y); c.fill(); } },
+  wzsy(c, w, h) { blob(c, w / 2, h / 2, 120, 'rgba(184,240,138,.5)'); for (let i = 0; i < 3; i++) { c.save(); c.translate(w / 2 + (i - 1) * 62, h * .52); c.rotate((i - 1) * .28); c.fillStyle = '#1a120a'; c.strokeStyle = 'rgba(227,184,102,.9)'; c.lineWidth = 3; c.beginPath(); c.rect(-30, -44, 60, 88); c.fill(); c.stroke(); c.restore(); } c.fillStyle = 'rgba(255,255,255,.85)'; scatterM(c, w, h, 22, cc => { cc.beginPath(); cc.moveTo(0, -7); cc.lineTo(2, -2); cc.lineTo(7, 0); cc.lineTo(2, 2); cc.lineTo(0, 7); cc.lineTo(-2, 2); cc.lineTo(-7, 0); cc.lineTo(-2, -2); cc.fill(); }); },
+  pzyy(c, w, h) { c.save(); c.translate(w * .26, h * .68); c.rotate(-.3); c.fillStyle = '#8a4a2a'; c.fillRect(-44, -20, 88, 40); c.strokeStyle = 'rgba(0,0,0,.4)'; c.lineWidth = 3; c.strokeRect(-44, -20, 88, 40); c.restore(); c.setLineDash([6, 9]); strokeM(c, [[w * .34, h * .5], [w * .5, h * .2], [w * .68, h * .36]], 'rgba(255,255,255,.5)', 3); c.setLineDash([]); blob(c, w * .74, h * .5, 72, 'rgba(122,240,192,.6)'); c.strokeStyle = 'rgba(200,255,230,.9)'; c.lineWidth = 12; c.beginPath(); c.arc(w * .74, h * .5, 30, 0, TAU); c.stroke(); },
+  ssqy(c, w, h) { for (let i = 0; i < 8; i++) blob(c, rand(0, w), rand(h * .5, h), rand(30, 60), 'rgba(240,230,190,.3)'); strokeM(c, [[-10, h * .24], [w * .35, h * .5], [w * .6, h * .46]], 'rgba(90,60,30,.95)', 6); c.fillStyle = 'rgba(250,246,230,.9)'; c.beginPath(); c.ellipse(w * .72, h * .5, 44, 30, 0, 0, TAU); c.fill(); c.beginPath(); c.arc(w * .87, h * .37, 18, 0, TAU); c.fill(); c.fillStyle = '#3a2a1a'; c.fillRect(w * .63, h * .62, 6, 34); c.fillRect(w * .78, h * .62, 6, 34); },
+  tlhz(c, w, h) { c.fillStyle = '#2a1a0e'; c.fillRect(w * .12, 0, 30, h); c.fillRect(w * .88 - 30, 0, 30, h); c.fillStyle = '#4a2e16'; c.fillRect(0, h * .14, w, 26); c.shadowColor = '#d0a0ff'; c.shadowBlur = 16; c.strokeStyle = 'rgba(225,200,255,.85)'; c.lineWidth = 6; c.lineCap = 'round'; c.beginPath(); c.arc(w / 2, h * .58, 62, .5, Math.PI - .3); c.stroke(); c.beginPath(); c.arc(w / 2, h * .58, 62, Math.PI + .5, TAU - .3); c.stroke(); },
+  dsxp(c, w, h) { c.fillStyle = 'rgba(255,255,255,.1)'; c.beginPath(); c.ellipse(w / 2, h / 2, 84, 104, 0, 0, TAU); c.fill(); c.strokeStyle = 'rgba(255,154,192,.9)'; c.lineWidth = 6; c.stroke(); strokeM(c, [[w / 2 - 40, h * .2], [w / 2 + 30, h * .8]], 'rgba(255,255,255,.3)', 10); c.fillStyle = 'rgba(255,170,205,.7)'; scatterM(c, w, h, 26, cc => { cc.beginPath(); cc.ellipse(0, 0, rand(5, 9), rand(2, 4), 0, 0, TAU); cc.fill(); }); },
+  dntq(c, w, h) { c.save(); c.translate(w / 2, h * .58); c.rotate(-.12); c.fillStyle = '#2a1a0e'; c.fillRect(-w * .46, -26, w * .92, 52); c.strokeStyle = '#7a5226'; c.lineWidth = 3; c.strokeRect(-w * .46, -26, w * .92, 52); for (let i = 0; i < 7; i++) strokeM(c, [[-w * .44, -20 + i * 6.6], [w * .44, -20 + i * 6.6]], 'rgba(220,255,225,.7)', 1.5); c.restore(); c.fillStyle = 'rgba(210,255,215,.8)'; c.font = '34px serif'; c.textAlign = 'center'; scatterM(c, w, h, 10, cc => cc.fillText(pick(['♪', '♫']), 0, 0)); },
+};
+const arts = {};
+function art(id) {
+  if (arts[id]) return arts[id];
+  const sk = SK[id], w = 330, h = 228, cvs = document.createElement('canvas'); cvs.width = w; cvs.height = h;
+  const c = cvs.getContext('2d');
+  const bg = c.createRadialGradient(w / 2, h * .55, 10, w / 2, h * .55, w * .75);
+  bg.addColorStop(0, dark(sk.color, .5)); bg.addColorStop(.55, dark(sk.color, .2)); bg.addColorStop(1, '#0c0806');
+  c.fillStyle = bg; c.fillRect(0, 0, w, h);
+  c.save(); MOTIF[id](c, w, h); c.restore();
+  c.save(); c.font = dfont(150); c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.shadowColor = sk.color; c.shadowBlur = 34; c.fillStyle = 'rgba(0,0,0,.5)'; c.fillText(sk.glyph, w / 2 + 4, h / 2 + 14);
+  c.fillStyle = 'rgba(255,255,255,.94)'; c.fillText(sk.glyph, w / 2, h / 2 + 8); c.restore();
+  const vg = c.createRadialGradient(w / 2, h / 2, h * .3, w / 2, h / 2, w * .7);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.6)'); c.fillStyle = vg; c.fillRect(0, 0, w, h);
+  return arts[id] = cvs;
+}
+function paintArt(el) {
+  const src = art(el.dataset.id), c = el.querySelector('.art canvas');
+  c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0);
+}
+function buildCard(id) {
+  const sk = SK[id], el = document.createElement('div'); el.className = 'cardEl'; el.dataset.id = id;
+  el.innerHTML = `<div class="tilt"><div class="face front q${rarOf(sk)}" style="--c:${sk.color}"><div class="art"><canvas></canvas></div><span class="nm">${sk.name}</span><span class="cost">${sk.cost}</span><span class="seal">${sk.cat}</span><div class="ds">${sk.short}</div><div class="rar">${RAR[rarOf(sk)]}</div><div class="glare"></div></div><div class="face back"></div></div>`;
+  paintArt(el);
+  return el;
+}
+
+/* ---------- 手牌：扇形排在底边，悬停抬起。出牌全靠拖：不用选目标的拖出手牌松手就放，要选目标的拖出去变成瞄准箭头 ---------- */
+const hand = { els: new Map(), hover: null, sel: null, drag: null, carry: '', from: '' };
+function opPlatePos() { const m = plateOp.querySelector('.mini') || plateOp, b = m.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; }
+function refreshFrom(src) { hand.from = src; refreshUI(); hand.from = ''; }      // src 为 'op'：新到手的牌从对手那边飞过来
+function flyCardToOp(uid) {             // 自己的一张牌被拿走：扣过去，飞向对手
+  const o = hand.els.get(uid); if (!o) return;
+  hand.els.delete(uid);
+  const z = handZone(), p = opPlatePos(), el = o.el;
+  if (hand.sel === uid) hand.sel = null; if (hand.hover === uid) hand.hover = null;
+  el.classList.remove('ok', 'armed', 'lift', 'poor', 'drag', 'ready'); el.classList.add('down'); el.style.zIndex = 450; el.style.pointerEvents = 'none';
+  el.style.transform = `translate(${p.x - z.cw / 2}px,${p.y + z.ch * .15 - z.ch}px) scale(.3)`;
+  setTimeout(() => el.remove(), 520);
+}
+function handZone() {
+  const vw = window.innerWidth, vh = window.innerHeight, br = boardCol.getBoundingClientRect(), cw = ui.cw, ch = cw * CARD_R;
+  return {
+    vw, vh, cw, ch, cx: ui.wide ? br.left + br.width / 2 : vw / 2, w: ui.wide ? Math.min(vw - 12, br.width + 60) : vw - 26,
+    rest: vh - ui.peek, hs: ui.wide ? 1.45 : Math.min(2, (vw - 16) / cw), cast: ui.wide ? 1.7 : Math.min(2.2, (vw - 40) / cw), playLine: vh - ui.peek - 24,
+  };
+}
+function pilePos() {
+  const b = pileEl.getBoundingClientRect();
+  return b.width ? { x: b.left + b.width / 2, y: b.top + b.height / 2 } : { x: window.innerWidth + 60, y: window.innerHeight - 70 };
+}
+function playable(card) { return canAct() && !whyNot(SK[card.id], me); }
+function layoutHand() {
+  if (!S) return;
+  const cards = S.hand[me], n = cards.length; if (!n) return;
+  const z = handZone(), spacing = n > 1 ? Math.min(z.cw * .8, (z.w - z.cw) / (n - 1)) : 0, step = Math.min(5, 26 / n);
+  cards.forEach((c, i) => {
+    const o = hand.els.get(c.uid); if (!o || o.fresh || hand.drag === c.uid) return;
+    const k = i - (n - 1) / 2, armed = !!S.targeting && S.targeting.uid === c.uid, lifted = hand.sel === c.uid || hand.hover === c.uid;
+    let x = z.cx + k * spacing - z.cw / 2, y = z.rest + k * k * 2.2, a = k * step, s = 1, zi = 10 + i;
+    if (armed) { a = 0; s = 1.1; y = z.rest - z.ch * .22; zi = 190; }
+    else if (lifted) { a = 0; s = z.hs; y = z.vh - z.ch - 10; zi = 200; const m = z.cw * (s - 1) / 2 + 6; x = clamp(x, m, Math.max(m, z.vw - z.cw - m)); }
+    o.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${a.toFixed(2)}deg) scale(${s})`;
+    o.el.style.zIndex = zi;
+    o.el.classList.toggle('lift', lifted); o.el.classList.toggle('armed', armed);
+    o.el.classList.toggle('ok', !armed && playable(c));
+    o.el.classList.toggle('poor', S.mana[me] < SK[c.id].cost);
+  });
+}
+function addHandCard(card, delay, deal) {
+  const z = handZone(), el = buildCard(card.id), o = { el, card, fresh: deal };
+  if (deal) {
+    const op = hand.from === 'op', p = op ? opPlatePos() : pilePos();
+    el.classList.add('down'); el.style.zIndex = 300;
+    el.style.transform = op ? `translate(${p.x - z.cw / 2}px,${p.y + z.ch * .15 - z.ch}px) scale(.3)` : `translate(${p.x - z.cw / 2}px,${p.y + z.ch * .3 - z.ch}px) rotate(8deg) scale(.6)`;
+  }
+  cardsEl.appendChild(el); hand.els.set(card.uid, o); bindCard(o);
+  if (deal) {
+    const e = epoch;
+    setTimeout(() => { if (e !== epoch || hand.els.get(card.uid) !== o) return; o.fresh = false; el.classList.remove('down'); sfx.draw(); layoutHand(); }, 40 + delay);
+  }
+}
+function syncHand(deal = true) {
+  if (!S) return;
+  const cards = S.hand[me], keep = new Set(cards.map(c => c.uid));
+  for (const [id, o] of hand.els) if (!keep.has(id)) { o.el.remove(); hand.els.delete(id); }
+  let k = 0; const placed = [];
+  for (const c of cards) if (!hand.els.has(c.uid)) { addHandCard(c, (k++) * 110, deal); if (!deal) placed.push(hand.els.get(c.uid).el); }
+  for (const el of placed) el.style.transition = 'none';
+  layoutHand();
+  for (const el of placed) { void el.offsetWidth; el.style.transition = ''; }
+}
+function bindCard(o) {
+  const el = o.el, card = o.card, id = card.uid, sk = SK[card.id], targeted = !!(sk.steps && sk.steps.length);
+  const tiltEl = el.querySelector('.tilt'), glare = el.querySelector('.glare');
+  let down = null;       // 这次按下。mode：'' 还没拖动 / 'carry' 牌跟着手走 / 'aim' 牌留在手里，箭头跟着手走
+  const aiming = () => !!S && !!S.targeting && S.targeting.uid === id && !!S.targeting.drag;
+  const carryTip = () => sk.name + (targeted ? '：拖出手牌，变成箭头去瞄准' : '：拖到棋盘上松手就放');
+  const stop = keep => {   // 结束这次拖动。keep：牌留在原地不回手里（它马上要飞去亮相）
+    if (!down) return;
+    try { el.releasePointerCapture(down.pid); } catch (_) {}
+    down = null; if (hand.drag === id) hand.drag = null; hand.carry = '';
+    el.classList.remove('drag', 'ready'); boardWrap.classList.remove('drop');
+    if (!keep) layoutHand();
+    setHint();
+  };
+  el.addEventListener('pointerenter', e => {
+    if (e.pointerType !== 'mouse' || hand.drag || o.fresh) return;
+    hand.hover = id; showDesc(sk); layoutHand();
+  });
+  el.addEventListener('pointerleave', () => {
+    if (hand.hover !== id || down) return;
+    hand.hover = null; tiltEl.style.transform = ''; layoutHand();
+  });
+  el.addEventListener('pointerdown', e => {
+    if (e.button || o.fresh || down) return;
+    e.preventDefault(); down = { x: e.clientX, y: e.clientY, mode: '', pid: e.pointerId };
+    try { el.setPointerCapture(e.pointerId); } catch (_) {}
+  });
+  el.addEventListener('pointermove', e => {
+    if (!down) {
+      if (hand.hover !== id) return;       // 悬停时牌跟着鼠标微微倾斜，带一道反光
+      const b = el.getBoundingClientRect(), px = clamp((e.clientX - b.left) / b.width, 0, 1), py = clamp((e.clientY - b.top) / b.height, 0, 1);
+      tiltEl.style.transform = `rotateY(${((px - .5) * 16).toFixed(1)}deg) rotateX(${((.5 - py) * 12).toFixed(1)}deg)`;
+      glare.style.setProperty('--gx', (px * 100).toFixed(0) + '%'); glare.style.setProperty('--gy', (py * 100).toFixed(0) + '%');
+      return;
+    }
+    if (e.pointerId !== down.pid) return;
+    if (!down.mode) {
+      if (Math.hypot(e.clientX - down.x, e.clientY - down.y) < 10) return;
+      const why = whyNot(sk, me);
+      if (why) {                           // 现在出不了：牌晃一下，不让拖走
+        stop(); toast(why); sfx.bonk();
+        el.classList.remove('nope'); void el.offsetWidth; el.classList.add('nope');
+        return;
+      }
+      down.mode = 'carry'; hand.drag = id; hand.sel = hand.hover = null; hand.carry = carryTip();
+      S.targeting = null; S.sel = null; S.selMoves = [];
+      el.classList.add('drag', 'lift'); el.classList.remove('armed'); tiltEl.style.transform = '';
+      sfx.select(); showDesc(sk); layoutHand(); setHint();
+    }
+    if (down.mode === 'aim' && !aiming()) { stop(); return; }       // 瞄到一半被取消了（Esc、右键）
+    const out = e.clientY < handZone().playLine;
+    if (targeted && out && down.mode === 'carry') {                  // 拖出手牌：牌留在手里，变成瞄准箭头
+      down.mode = 'aim'; hand.drag = null; hand.carry = ''; el.classList.remove('drag', 'lift');
+      S.targeting = { skill: sk, side: me, picks: [], uid: id, drag: true };
+      sfx.select(); refreshUI();
+    } else if (targeted && !out && down.mode === 'aim') {            // 拖回手牌：收起箭头，牌回到手上
+      down.mode = 'carry'; S.targeting = null; S.hover = null; hand.drag = id; hand.carry = carryTip();
+      el.classList.add('drag', 'lift'); el.classList.remove('armed');
+      refreshUI();
+    }
+    if (down.mode === 'carry') {
+      const z = handZone(), rdy = out && !targeted;
+      el.style.transform = `translate(${e.clientX - z.cw / 2}px,${e.clientY - z.ch * .8}px) rotate(0deg) scale(${rdy ? 1.2 : 1.1})`; el.style.zIndex = 400;
+      el.classList.toggle('ready', rdy); boardWrap.classList.toggle('drop', rdy);
+    } else S.hover = cellAt(e);
+  });
+  const up = (e, cancel) => {
+    if (!down || e.pointerId !== down.pid) return;
+    const mode = down.mode;
+    if (!mode) { stop(); if (!cancel) clickCard(card, e.pointerType); return; }
+    if (mode === 'aim') {
+      const live = aiming(), cell = !cancel && live ? cellAt(e) : null;
+      stop();
+      if (!live) return;
+      const T = S.targeting, st = T.skill.steps[T.picks.length];
+      if (cell && canAct() && validTarget(st.kind, me, cell.r, cell.c)) { T.drag = false; onCell(cell.r, cell.c); }   // 松手在目标上就放；要两个目标的牌，接着点第二个
+      else { cancelTarget(); if (cell) sfx.bonk(); }
+      return;
+    }
+    const cast = !cancel && !targeted && e.clientY < handZone().playLine && canAct() && !whyNot(sk, me);
+    stop(cast);
+    if (cast) submit({ k: 'cast', side: me, uid: id, picks: [] });   // 不用选目标的牌：拖出手牌松手就放
+  };
+  el.addEventListener('pointerup', e => up(e, false));
+  el.addEventListener('pointercancel', e => up(e, true));
+}
+function clickCard(card, ptype) {       // 只点不拖：看牌，并提示要拖
+  const sk = SK[card.id]; showDesc(sk);
+  if (S.targeting && S.targeting.uid === card.uid) { cancelTarget(); return; }
+  if (ptype !== 'mouse') {               // 触屏：点一下放大看牌，再点一下收回
+    const open = hand.sel !== card.uid; hand.sel = open ? card.uid : null; sfx.select(); layoutHand();
+    if (!open) return;
+  }
+  toast(whyNot(sk, me) || '按住这张牌，往棋盘上拖');
+}
+window.addEventListener('pointerdown', e => {
+  if (hand.sel && !(e.target.closest && e.target.closest('.cardEl'))) { hand.sel = null; layoutHand(); }
+  if (emoMenu.classList.contains('on') && !(e.target.closest && e.target.closest('#emoMenu,#bEmo'))) emoMenu.classList.remove('on');
+}, true);
+// 瞄准箭头：从手里的牌（或者上一个选中的目标）拱一道弧线到指针，指到合法目标就吸过去
+const aimEl = $('#aim'), aimGlow = aimEl.querySelector('.glow'), aimLine = aimEl.querySelector('.line'), aimHead = aimEl.querySelector('.head');
+const ptr = { x: 0, y: 0, type: 'mouse' };
+const trackPtr = e => { ptr.x = e.clientX; ptr.y = e.clientY; ptr.type = e.pointerType || 'mouse'; };
+window.addEventListener('pointermove', trackPtr, true);
+window.addEventListener('pointerdown', trackPtr, true);
+let aimKey = '', aimLock = '';
+function cellPage(r, c) { const b = cv.getBoundingClientRect(); return [b.left + cx(c) / W * b.width, b.top + cy(r) / H * b.height]; }
+function drawAim() {
+  const T = S && S.targeting;
+  let on = !!T && !S.busy && (!!T.drag || ptr.type === 'mouse'), sx = 0, sy = 0;
+  if (on) {
+    if (T.picks.length) { const pk = T.picks[T.picks.length - 1]; [sx, sy] = cellPage(pk.r, pk.c); }
+    else { const o = hand.els.get(T.uid); if (o) { const b = o.el.getBoundingClientRect(); sx = b.left + b.width / 2; sy = b.top + b.height * .14; } else on = false; }
+  }
+  if (!on) { if (aimKey) { aimKey = aimLock = ''; aimEl.classList.remove('on'); } return; }
+  const st = T.skill.steps[T.picks.length], h = S.hover, lock = !!h && validTarget(st.kind, T.side, h.r, h.c);
+  let ex = ptr.x, ey = ptr.y; if (lock) [ex, ey] = cellPage(h.r, h.c);
+  const key = [sx.toFixed(0), sy.toFixed(0), ex.toFixed(0), ey.toFixed(0), lock].join();
+  if (key === aimKey) return;
+  aimKey = key;
+  const lk = lock ? h.r + ',' + h.c : ''; if (lk && lk !== aimLock) sfx.tick(); aimLock = lk;
+  const d = Math.hypot(ex - sx, ey - sy) || 1, mx = (sx + ex) / 2, my = (sy + ey) / 2 - Math.min(170, d * .3);
+  let tx = ex - mx, ty = ey - my; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
+  const hl = lock ? 32 : 25, hw = lock ? 18 : 13, bx = ex - tx * hl, by = ey - ty * hl, f = v => v.toFixed(1);
+  const path = `M${f(sx)} ${f(sy)} Q${f(mx)} ${f(my)} ${f(bx)} ${f(by)}`;
+  aimGlow.setAttribute('d', path); aimLine.setAttribute('d', path);
+  aimHead.setAttribute('points', `${f(ex)},${f(ey)} ${f(bx - ty * hw)},${f(by + tx * hw)} ${f(bx + ty * hw)},${f(by - tx * hw)}`);
+  aimEl.style.setProperty('--c', T.skill.color); aimEl.classList.add('on'); aimEl.classList.toggle('lock', lock);
+}
+// 出牌亮相：牌飞到棋盘中央放大，对手的牌先翻面再亮出来，然后化掉
+async function revealCard(side, card, o) {
+  const z = handZone(), b = cv.getBoundingClientRect(), ctrX = b.left + b.width / 2, ctrY = b.top + b.height / 2, sk = SK[card.id];
+  let el;
+  if (o) el = o.el;
+  else {
+    el = buildCard(card.id); el.classList.add('down');
+    const m = plateOp.querySelector('.mini') || plateOp, mb = m.getBoundingClientRect();
+    el.style.transform = `translate(${mb.left + mb.width / 2 - z.cw / 2}px,${mb.top + mb.height / 2 + z.ch * .15 - z.ch}px) scale(.3)`;
+    cardsEl.appendChild(el);
+    await sleep(40);
+  }
+  el.classList.remove('ok', 'armed', 'drag', 'lift', 'poor'); el.classList.add('cast'); el.style.zIndex = 500; el.style.pointerEvents = 'none';
+  el.querySelector('.tilt').style.transform = '';
+  el.style.transform = `translate(${ctrX - z.cw / 2}px,${ctrY + z.ch * z.cast / 2 - z.ch}px) rotate(0deg) scale(${z.cast})`;
+  el.classList.remove('down'); sfx.cardPlay(); layoutHand();
+  await sleep(o ? 640 : 980);
+  el.classList.add('burn');
+  burst(W / 2, H / 2, { n: 46, colors: [sk.color, '#fff', '#ffe3a8'], spd: [120, 620], life: [.4, .9], size: [2, 6], shape: 's', end: 1 });
+  ring(W / 2, H / 2, sk.color, 260, .5, 6);
+  const e = epoch; setTimeout(() => { if (e === epoch || el.isConnected) el.remove(); }, 320);
+  await sleep(240);
+}
+
+/* ================= 回合流程 ================= */
+function validTarget(kind, side, r, c) {
+  const p = B[r][c];
+  switch (kind) {
+    case 'foe': return !!p && p.side !== side && vuln(p);
+    case 'own': return !!p && p.side === side;
+    case 'ownNK': return !!p && p.side === side && p.type !== 'K' && p.type !== 'L';
+    case 'empty': return !p && !S.traps.some(t => t.r === r && t.c === c);
+    default: return true;
+  }
+}
+function whyNot(sk, side) {
+  if (S.winner) return '这局已经结束了';
+  if (S.busy) return '等这一手演完';
+  if (S.turn !== side) return '还没轮到你';
+  if (S.silence[side]) return '气被抽干了，这回合出不了牌';
+  if (S.mana[side] < sk.cost) return `气不够，这张要 ${sk.cost} 点`;
+  if (sk.can && !sk.can(side)) return (sk.why && sk.why(side)) || '现在没有可用的目标';
+  return '';
+}
+// 开局局面：纯数据，联机时由一方生成后发给服务器，两边照着同一份开打
+function initialSnapshot(seed, players) {
+  seedLogic(seed);
+  const grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+  for (const s of ['r', 'b']) for (const h of homeSlots(s)) grid[h.r][h.c] = [s, h.type, h.r, h.c, 0, 0, 0, '', 0, 0];
+  const st = {
+    gid: seed.toString(36) + Date.now().toString(36), n: 0, turn: 'r',
+    mana: { r: 0, b: 0 }, maxMana: { r: 1, b: 1 }, hand: { r: [], b: [] }, deck: { r: lshuffle(deckList()), b: lshuffle(deckList()) }, drawn: { r: 0, b: 0 },
+    sub: { r: false, b: false }, silence: { r: 0, b: 0 }, movesLeft: 1, moveIdx: 0, boosted: false, winner: null, players,
+    owe: { r: 0, b: 0 }, cow: { r: 0, b: 0 }, lastCard: { r: null, b: null },
+    traps: [], pieces: grid.flat().filter(Boolean),
+  };
+  const draw = s => st.hand[s].push({ uid: s + (++st.drawn[s]), id: st.deck[s].pop() });
+  for (let i = 0; i < 3; i++) draw('r');
+  for (let i = 0; i < 4; i++) draw('b');             // 后手多一张
+  st.maxMana.r = 2; st.mana.r = 2; draw('r');
+  return st;
+}
+function snap() {
+  return {
+    gid: S.gid, n: S.n, turn: S.turn, mana: S.mana, maxMana: S.maxMana, hand: S.hand, deck: S.deck, drawn: S.drawn,
+    sub: S.sub, silence: S.silence, movesLeft: S.movesLeft, moveIdx: S.moveIdx, boosted: S.boosted, winner: S.winner, players: S.players,
+    owe: S.owe, cow: S.cow, lastCard: S.lastCard,
+    traps: S.traps.map(t => ({ r: t.r, c: t.c, side: t.side })),
+    pieces: all().map(p => [p.side, p.type, p.r, p.c, p.frozen, p.shield, p.tired ? 1 : 0, p.form, p.formT, p.ice ? 1 : 0]),
+  };
+}
+function resetFx() {
+  epoch++;
+  for (const w of pendingSleeps) { clearTimeout(w.t); w.rej(EPOCH); } pendingSleeps.clear();
+  for (const w of tweens) w.rej(EPOCH); tweens.length = 0;
+  parts.length = 0; fxs.length = 0; ghosts.length = 0;
+  view.shake = 0; view.rot = 0; view.zoom = 1; view.freeze = 0;
+  setTint(null); splashEl.className = ''; overEl.classList.remove('on'); emoMenu.classList.remove('on');
+  cardsEl.textContent = ''; hand.els.clear(); hand.sel = hand.hover = hand.drag = null; hand.carry = ''; boardWrap.classList.remove('drop');
+  boardCol.querySelectorAll('.bubble').forEach(b => b.remove());
+}
+function loadState(st, o = {}) {
+  resetFx();
+  const d = JSON.parse(JSON.stringify(st));
+  me = cfg.mode === 'net' && d.players.b && d.players.b.seat === net.seat ? 'b' : 'r';
+  flip = me === 'b';
+  B = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+  for (const q of d.pieces) {
+    if (!inB(q[2], q[3]) || !CH.r[q[1]]) continue;
+    const p = mk(q[0] === 'b' ? 'b' : 'r', q[1], q[2], q[3]); p.frozen = q[4] | 0; p.shield = q[5] | 0; p.tired = !!q[6];
+    if (p.type === 'K' && (q[7] === 'e' || q[7] === 'm')) { p.form = q[7]; p.formT = q[8] | 0; }
+    p.ice = q[9] ? 1 : 0; B[p.r][p.c] = p;
+  }
+  S = {
+    gid: d.gid, n: d.n | 0, turn: d.turn === 'b' ? 'b' : 'r', mana: d.mana, maxMana: d.maxMana, hand: d.hand, deck: d.deck, drawn: d.drawn,
+    sub: d.sub, silence: d.silence, movesLeft: d.movesLeft | 0, moveIdx: d.moveIdx | 0, boosted: !!d.boosted, winner: d.winner || null, players: d.players || {},
+    owe: d.owe || { r: 0, b: 0 }, cow: d.cow || { r: 0, b: 0 }, lastCard: d.lastCard || { r: null, b: null },
+    traps: (d.traps || []).map(t => ({ r: t.r, c: t.c, side: t.side, s: 1 })),
+    busy: false, sel: null, selMoves: [], targeting: null, hover: null, last: null,
+  };
+  syncSeg(); showIntroDesc(); refreshUI(o.deal !== false);
+  if (S.winner) showOver();
+}
+function drawLogic(side) {
+  if (!S.deck[side].length) S.deck[side] = lshuffle(deckList());   // 牌库抽干就重洗一副
+  const card = { uid: side + (++S.drawn[side]), id: S.deck[side].pop() };
+  if (S.hand[side].length >= HAND_MAX) return { card, burned: true };
+  S.hand[side].push(card); return { card, burned: false };
+}
+async function endTurnFlow() {
+  const side = S.turn, o = opp(side);
+  for (const p of mine(side)) {
+    if (p.frozen > 0 && --p.frozen === 0) p.ice = 0;
+    p.tired = false;
+    if (p.formT > 0 && --p.formT === 0) { reform(p, '', 0, '#ffe3a8'); floatText(p.x, p.y - 40, '变回来了', '#ffe3a8', 24); }   // 沐猴而冠到期
+  }
+  if (S.silence[side] > 0) S.silence[side]--;
+  S.turn = o; S.movesLeft = 1; S.moveIdx = 0; S.boosted = false; S.sel = null; S.selMoves = []; S.targeting = null;
+  const owed = !!S.owe[o]; S.owe[o] = 0;                   // 竭泽而渔的账，这个回合还
+  S.maxMana[o] = Math.min(10, S.maxMana[o] + 1); S.mana[o] = (S.silence[o] || owed) ? 0 : S.maxMana[o];
+  for (const p of mine(o)) if (p.shield > 0) p.shield--;
+  const d = drawLogic(o);
+  refreshUI(); sfx.turn();
+  floatText(W / 2, H / 2, o === me ? '你的回合' : '对手回合', o === me ? '#ffe3a8' : '#a39078', 44);
+  if (d.burned) { logLine(`<span class="${o}">${esc(pname(o))}</span> 手牌满了，烧掉一张<em>${SK[d.card.id].name}</em>`); if (o === me) toast('手牌满了，新抽的牌被烧掉'); }
+  else if (owed && o === me) toast('竭泽而渔的代价：这回合没有气');
+  await sleep(480);
+  const mk0 = king(o); if (mk0 && mk0.form === 'm' && !mk0.frozen) await monkeyHop(mk0);
+}
+async function intro(sk, side) {
+  splashEl.style.setProperty('--c', sk.color);
+  splashEl.querySelector('.who').textContent = pname(side) + ' 发动';
+  splashEl.querySelector('.sub').textContent = sk.short;
+  const box = splashEl.querySelector('.chars'); box.textContent = '';
+  [...sk.name].forEach((ch, i) => { const sp = document.createElement('span'); sp.textContent = ch; sp.style.animationDelay = (.12 + i * .13) + 's'; box.appendChild(sp); });
+  splashEl.className = 'on';
+  sfx.gong(); sfx.whoosh();
+  for (let i = 0; i < 4; i++) { await sleep(i === 0 ? 270 : 130); sfx.drum(1); shake(12 + i * 4); }
+  await sleep(520);
+  splashEl.classList.add('out'); await sleep(240); splashEl.className = '';
+}
+async function castCard(side, id, picks) {
+  const hnd = S.hand[side], i = hnd.findIndex(c => c.uid === id); if (i < 0) return;
+  const card = hnd[i], sk = SK[card.id], o = side === me ? hand.els.get(id) : null;
+  if (o) hand.els.delete(id);
+  hnd.splice(i, 1); S.mana[side] = Math.max(0, S.mana[side] - sk.cost);
+  S.targeting = null; S.sel = null; S.selMoves = []; hand.sel = hand.hover = null;
+  refreshUI(); showDesc(sk);
+  logLine(`<span class="${side}">${esc(pname(side))}</span> 打出 <em>${sk.name}</em>`);
+  await revealCard(side, card, o);
+  await intro(sk, side);
+  measure();
+  if (S.cow[side]) { S.cow[side] = 0; await fizzle(sk, side); }       // 中了对牛弹琴：这张白打
+  else await sk.run(side, picks);
+  if (!sk.tok && sk.id !== 'dsxp') S.lastCard[side] = sk.id;           // 给东施效颦记着
+  setTint(null);
+}
+function showOver() {
+  const win = S.winner;
+  $('#overTtl').textContent = win === me ? '你赢了' : '你输了';
+  $('#overTtl').style.color = win === me ? '#ffe3a8' : '#a9cbea';
+  $('#overSub').textContent = cfg.mode === 'net' ? `${pname(win)} 拿下这一局。再来一局会互换先后手。` : (win === me ? '电脑被你打服了。' : '被电脑收拾了，再来。');
+  overEl.classList.add('on');
+}
+async function kingDeath(k, win) {
+  S.winner = win; removePiece(k); setTint(null); refreshUI();
+  hitstop(.12); flash('#fff', .9, 520); shake(42); kick(.14); sfx.boom(1.5); sfx.gong();
+  burst(k.x, k.y, { n: 120, colors: ['#fff', '#ffd76a', '#ff5a3a'], spd: [100, 900], life: [.6, 1.6], size: [3, 9], shape: 's', end: 1 });
+  for (let i = 0; i < 3; i++) ring(k.x, k.y, '#fff', 200 + i * 150, .6 + i * .2, 6);
+  ghost(k, { life: 1.6, vx: rand(-200, 200), vy: -900, g: 1200, vr: 14 });
+  logLine(`<span class="${win}">${esc(pname(win))}</span> 吃掉了${CH[k.side].K}，<em>胜</em>`);
+  await sleep(1100);
+  sfx.win(); showOver(); fireworks(epoch);
+}
+function fireworks(e) {
+  if (e !== epoch || !S || !S.winner) return;
+  const vb = bounds(), col = pick([['#ff5a4a', '#ffd76a'], ['#7ad7ff', '#fff'], ['#b98cff', '#ff9ecb'], ['#7dff8a', '#fff3b0']]);
+  burst(rand(vb.x0 + 60, vb.x1 - 60), rand(vb.y0 + 60, H * .6), { n: 70, colors: col, spd: [80, 420], life: [.7, 1.5], size: [2, 4], g: 160, drag: 1.6, shape: 's', end: 1 });
+  sfx.pop();
+  setTimeout(() => fireworks(e), rand(350, 800));
+}
+async function doMove(p, r, c) {
+  const from = [p.r, p.c]; let t = B[r][c];
+  if (t && t.type === 'K' && S.sub[t.side]) {             // 李代桃僵：找个友军换位替死
+    const subs = mine(t.side).filter(q => q.type !== 'K');
+    if (subs.length) {
+      const q = lpick(subs), k = t, kr = k.r, kc = k.c, qr = q.r, qc = q.c;
+      S.sub[k.side] = false;
+      B[kr][kc] = q; q.r = kr; q.c = kc; B[qr][qc] = k; k.r = qr; k.c = qc;
+      sfx.magic(); floatText(cx(kc), cy(kr) - 46, '李代桃僵', '#ff9ecb', 32);
+      burst(cx(kc), cy(kr), { n: 24, colors: ['#ffb3d1', '#ff7aa8', '#fff'], spd: [60, 260], life: [.4, .9], shape: 'leaf', size: [4, 8], add: false, end: 1 });
+      await Promise.all([tween(k, { x: cx(qc), y: cy(qr) }, .28, easeInOut), tween(q, { x: cx(kc), y: cy(kr) }, .28, easeInOut)]);
+      logLine(`替身生效，${CH[q.side][q.type]}替${CH[k.side].K}挡了这一下`);
+      t = q; refreshUI();
+    }
+  }
+  p.z = 1;
+  await tween(p, { x: cx(c), y: cy(r) }, Math.min(.34, .13 + Math.hypot(r - from[0], c - from[1]) * .035), easeInOut);
+  p.z = 0;
+  if (t && t.type === 'K') { put(p, r, c); S.last = { from, to: [r, c] }; await kingDeath(t, p.side); return; }
+  if (t) {
+    kill(t, 'shatter'); sfx.cap(); shake(8); kick(.02);
+    logLine(`<span class="${p.side}">${esc(pname(p.side))}</span> ${CH[p.side][p.type]}吃${CH[t.side][t.type]}`);
+    if (cfg.mode === 'ai' && p.side !== me && VAL[t.type] >= 40 && Math.random() < .5) showBubble(p.side, pick(['就这？', '承让承让', '妙啊']));
+  } else sfx.move();
+  put(p, r, c); S.last = { from, to: [r, c] }; S.movesLeft--; S.moveIdx++;
+  const ti = S.traps.findIndex(x => x.r === r && x.c === c && x.side !== p.side);
+  if (ti >= 0) {                                          // 守株待兔
+    S.traps.splice(ti, 1);
+    await sleep(140);
+    if (vuln(p)) {
+      floatText(p.x, p.y - 36, '撞树了', '#ffd76a', 28); sfx.bonk(); shake(14);
+      burst(p.x, p.y, { n: 12, colors: ['#ffd76a', '#fff'], spd: [80, 260], life: [.4, .8], size: [3, 6] });
+      kill(p, 'shatter'); logLine(`${CH[p.side][p.type]}一头撞死在树桩上`);
+    } else { floatText(p.x, p.y - 36, '树桩碎了', '#c79a5a', 24); sfx.crash(); }
+  }
+  const ek = king(opp(p.side));
+  if (ek && attackedBy(p.side).has(ek.r * 9 + ek.c)) { floatText(ek.x, ek.y - 42, '将军', '#ff5a4a', 34); sfx.check(); }
+}
+// 一步出招：move 走棋 / cast 出牌 / end 结束回合。自己的、电脑的、联机对面的都走这里。
+async function perform(a) {
+  S.busy = true; seedLogic(a.seed); refreshUI();
+  if (a.k === 'move') { const p = B[a.fr] && B[a.fr][a.fc]; if (p && p.side === S.turn && S.movesLeft > 0) await doMove(p, a.r, a.c); }
+  else if (a.k === 'cast') { if (a.side === S.turn) await castCard(a.side, a.uid, a.picks || []); }
+  else if (a.k === 'end') await endTurnFlow();
+  S.busy = false; refreshUI();
+}
+function submit(a) {
+  if (!canAct()) return;
+  S.busy = true; a.seed = newSeed();
+  const gid = S.gid, n = S.n + 1, online = cfg.mode === 'net';
+  if (online) netSend({ t: 'act', gid, n, act: a });
+  enqueue(async () => {
+    if (!S || S.gid !== gid) return;
+    await perform(a); S.n = n;
+    if (online) netSend({ t: 'sync', gid, n, auth: true, state: snap() });
+    afterLocal();
+  });
+}
+function afterLocal() {
+  if (S.winner) return;
+  if (cfg.mode === 'ai' && S.turn !== me) { aiTurn(); return; }
+  // 步数走完、手里也没有能出的牌：替你结束回合
+  if (S.turn === me && S.movesLeft <= 0 && !S.hand[me].some(c => !whyNot(SK[c.id], me))) {
+    const e = epoch; setTimeout(() => { if (e === epoch && canAct() && S.movesLeft <= 0) submit({ k: 'end' }); }, 450);
+  }
+}
+
+/* ---------- 电脑 ---------- */
+function pickMove(side) {
+  const noK = S.moveIdx >= 1; let bst = null, bs = -Infinity;
+  for (const p of mine(side)) for (const [r, c] of movesOf(p, noK)) {
+    const t = B[r][c], fr = p.r, fc = p.c;
+    let s = rand(0, 6) + (side === 'b' ? r - fr : fr - r) * 1.5;
+    if (t) s += t.type === 'K' ? 1e7 : VAL[t.type] * 10;
+    B[fr][fc] = null; B[r][c] = p; p.r = r; p.c = c;       // 试走一步，看会不会送子、会不会送将
+    const att = attackedBy(opp(side)), k = king(side);
+    if (att.has(r * 9 + c)) s -= p.type === 'K' ? 1e6 : VAL[p.type] * 9;
+    if (k && k !== p && att.has(k.r * 9 + k.c)) s -= 5e4;
+    B[r][c] = t; B[fr][fc] = p; p.r = fr; p.c = fc;
+    if (s > bs) { bs = s; bst = { p, r, c }; }
+  }
+  return bst;
+}
+function runAct(a) { a.seed = newSeed(); return enqueue(async () => { await perform(a); S.n++; }); }
+async function aiTurn() {
+  const e = epoch, side = opp(me);
+  await sleep(650);
+  if (!S.silence[side] && S.cow[side]) {      // 中了对牛弹琴：拿最便宜的小牌去垫，没有就这回合不出牌
+    const c = best(S.hand[side].filter(q => SK[q.id].cost <= Math.min(3, S.mana[side])), q => -SK[q.id].cost);
+    if (c) { await runAct({ k: 'cast', side, uid: c.uid, picks: [] }); if (e !== epoch || S.winner) return; await sleep(350); }
+  }
+  if (!S.silence[side] && !S.cow[side]) for (let n = 0; n < 3; n++) {
+    let chosen = null;
+    for (const c of shuffle(S.hand[side].slice())) {
+      const sk = SK[c.id]; if (S.mana[side] < sk.cost || (sk.can && !sk.can(side))) continue;
+      const picks = sk.ai ? sk.ai(side) : []; if (picks) { chosen = { c, picks }; break; }
+    }
+    if (!chosen || Math.random() > .85) break;
+    await runAct({ k: 'cast', side, uid: chosen.c.uid, picks: chosen.picks });
+    if (e !== epoch || S.winner) return;
+    await sleep(350);
+  }
+  while (S.movesLeft > 0 && !S.winner) {
+    const mv = pickMove(side); if (!mv) break;
+    await runAct({ k: 'move', fr: mv.p.r, fc: mv.p.c, r: mv.r, c: mv.c });
+    if (e !== epoch) return;
+    if (S.movesLeft > 0 && !S.winner) await sleep(260);
+  }
+  if (!S.winner) await runAct({ k: 'end' });
+}
+
+/* ================= 联机 ================= */
+const rid = () => Array.from({ length: 14 }, () => 'abcdefghijklmnopqrstuvwxyz0123456789'[Math.floor(Math.random() * 36)]).join('');
+const net = { avail: false, room: null, es: null, peers: [], seat: -1, started: false, conn: false, startSent: 0, chain: Promise.resolve(), pid: null };
+net.pid = (() => {   // 每个标签页一个身份，刷新不变，这样掉线回来还是原来的座位
+  try { let p = sessionStorage.getItem('luandou.pid'); if (!p) { p = rid(); sessionStorage.setItem('luandou.pid', p); } return p; } catch (e) { return rid(); }
+})();
+function nick() { return ($('#nick').value || '').trim().slice(0, 8) || '棋友' + net.pid.slice(0, 2); }
+function netSend(m) {
+  const room = net.room; if (!room) return;
+  const body = JSON.stringify(m);   // 当场定格。snap() 里手牌、牌库、气这些是活引用，排队等到真正发出去时局面可能已经往前走了，发过去就是一份对不上号的局面
+  net.chain = net.chain.then(() => fetch(`api/send?room=${room}&pid=${net.pid}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }).catch(() => {}));
+}
+function netClose() {
+  if (net.room) netSend({ t: 'leave' });
+  if (net.es) { net.es.close(); net.es = null; }
+  net.room = null; net.peers = []; net.seat = -1; net.started = false; net.conn = false; renderNetTag();
+  try { sessionStorage.removeItem('luandou.room'); } catch (e) {}
+}
+function netOpen(room) {
+  netClose(); cfg.mode = 'net'; net.room = room; syncSeg();
+  try { sessionStorage.setItem('luandou.room', room); } catch (e) {}
+  const es = new EventSource(`api/events?room=${room}&pid=${net.pid}`); net.es = es;
+  es.onopen = () => { net.conn = true; netSend({ t: 'name', name: nick() }); renderNetTag(); };
+  es.onerror = () => { net.conn = false; renderNetTag(); };
+  es.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (_) { return; } if (net.es === es) netRecv(m); };
+}
+function netRecv(m) {
+  switch (m.t) {
+    case 'err':
+      if (net.es) { net.es.close(); net.es = null; } net.room = null;
+      try { sessionStorage.removeItem('luandou.room'); } catch (e) {}
+      showLobby(m.code === 'noroom' ? '没有这个房间，核对一下房间号。' : m.code === 'full' ? '这个房间已经有两个人了。' : '进不去，换个房间试试。');
+      break;
+    case 'hello': net.seat = m.seat | 0; break;
+    case 'peers': {
+      const had = net.peers.length; net.peers = m.list || []; net.seat = m.seat | 0; renderNetTag(); lobbyWho();
+      if (S && cfg.mode === 'net') renderPlates();
+      if (net.started && had === 2 && net.peers.length < 2) toast('对手离开了房间');
+      maybeStart(m); break;
+    }
+    case 'start': enqueue(() => { net.started = true; hideLobby(); loadState(m.state); logEl.textContent = ''; logLine('对局开始，红方先走。'); if (S.turn === me) toast('你执' + NAME[me].slice(0, 1) + '，先走'); else toast('你执' + NAME[me].slice(0, 1) + '，对手先走'); }); break;
+    case 'resume': enqueue(() => { if (S && cfg.mode === 'net' && net.started && S.gid === m.state.gid && S.n >= (m.state.n | 0)) return; net.started = true; hideLobby(); loadState(m.state, { deal: false }); logEl.textContent = ''; logLine('已接上之前的对局。'); }); break;
+    case 'act': enqueue(() => onRemoteAct(m)); break;
+    case 'sync': enqueue(() => onRemoteSync(m)); break;
+    case 'emote': if (S) showBubble(opp(me), EMO[m.i] || ''); break;
+  }
+}
+// 房主（0 号座位，先进房间的人）在两人到齐、房间还没有对局时负责发牌开局
+function maybeStart(m) {
+  if (net.seat !== 0 || m.hasState || (m.list || []).filter(p => p.online).length < 2) return;
+  const now = performance.now(); if (now - net.startSent < 3000) return; net.startSent = now;
+  const [a, b] = m.list;
+  netSend({ t: 'start', state: initialSnapshot(newSeed(), { r: { seat: 0, name: a.name }, b: { seat: 1, name: b.name } }) });
+}
+async function onRemoteAct(m) {
+  if (!S || cfg.mode !== 'net' || m.gid !== S.gid || m.n !== S.n + 1 || !m.act) return;   // 对不上号的不演，等后面的局面同步来纠正
+  await perform(m.act); S.n = m.n;
+  netSend({ t: 'sync', gid: S.gid, n: S.n, auth: false, state: snap() });
+}
+function onRemoteSync(m) {
+  if (!S || cfg.mode !== 'net' || !m.state || m.gid !== S.gid || m.n < S.n) return;
+  if (JSON.stringify(m.state) !== JSON.stringify(snap())) { loadState(m.state, { deal: false }); logLine('局面已和对手对齐。'); }
+}
+function rematch() {
+  if (cfg.mode !== 'net') { newLocalGame(); return; }
+  if (!S || net.peers.length < 2) { toast('对手不在房间里'); return; }
+  netSend({ t: 'start', state: initialSnapshot(newSeed(), { r: S.players.b, b: S.players.r }) });   // 互换先后手
+}
+function renderNetTag() {
+  const el = $('#netTag');
+  if (cfg.mode !== 'net' || !net.room) { el.textContent = ''; return; }
+  const other = net.peers.find((p, i) => i !== net.seat);
+  el.textContent = `房间 ${net.room} · ` + (!net.conn ? '连接断了，重连中' : other ? (other.name || '对手') + (other.online ? ' 在线' : ' 掉线了') : '等同学进来');
+  el.classList.toggle('bad', !net.conn || (!!other && !other.online));
+}
+function showLobby(msg) {
+  const inRoom = !!net.room;
+  $('#lobbyForm').hidden = inRoom || !net.avail; $('#lobbyRoom').hidden = !inRoom;
+  $('#lobbyMsg').textContent = msg || (net.avail ? (inRoom ? '把房间号或链接发给同学，他一进来就自动开打。' : '开一个房间，或者输入同学给你的房间号。') : '这个页面现在不是从游戏服务器打开的，所以只能打电脑。联机要先在电脑上运行 node server.js，再用它给的网址打开。');
+  if (inRoom) { $('#roomNo').textContent = net.room; $('#roomLink').value = location.origin + location.pathname + '?room=' + net.room; lobbyWho(); }
+  lobbyEl.classList.add('on');
+}
+function hideLobby() { lobbyEl.classList.remove('on'); }
+function lobbyWho() { $('#lobbyWho').textContent = net.peers.length >= 2 ? '人到齐了，马上开打。' : '等同学进来…（1/2）'; }
+function saveNick() { try { localStorage.setItem('luandou.nick', $('#nick').value.trim()); } catch (e) {} }
+$('#bCreate').addEventListener('click', async () => {
+  saveNick();
+  try { const r = await fetch('api/create', { method: 'POST' }), j = await r.json(); if (!j.room) throw 0; netOpen(j.room); showLobby(); }
+  catch (e) { showLobby('开房间失败，服务器没有回应。'); }
+});
+$('#bJoin').addEventListener('click', () => {
+  const code = $('#roomCode').value.trim();
+  if (!/^\d{4}$/.test(code)) { showLobby('房间号是 4 位数字。'); return; }
+  saveNick(); netOpen(code); showLobby('正在进房间…');
+});
+$('#roomCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('#bJoin').click(); });
+$('#bCopy').addEventListener('click', e => {
+  const link = $('#roomLink'), btn = e.currentTarget, done = () => { btn.textContent = '已复制'; setTimeout(() => { btn.textContent = '复制邀请链接'; }, 1600); };
+  link.select();
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link.value).then(done, () => { btn.textContent = '已选中，按 Ctrl/⌘+C 复制'; });
+  else btn.textContent = '已选中，按 Ctrl/⌘+C 复制';
+});
+$('#bLobbyClose').addEventListener('click', () => { hideLobby(); if (cfg.mode === 'net' || !S) { netClose(); newLocalGame(); } });
+
+/* ================= 界面 ================= */
+const EMO = ['就这？', '承让承让', '妙啊', '等等，我想想', '快点吧', '打得不错'];
+let emoNext = 0;
+function showBubble(side, text) {
+  if (!text) return;
+  const b = document.createElement('div'); b.className = 'bubble ' + (side === me ? 'me' : 'op'); b.textContent = text;
+  boardCol.appendChild(b); sfx.pop(); setTimeout(() => b.remove(), 2300);
+}
+EMO.forEach((t, i) => {
+  const b = document.createElement('button'); b.type = 'button'; b.textContent = t;
+  b.addEventListener('click', () => {
+    emoMenu.classList.remove('on');
+    const now = performance.now(); if (now < emoNext || !S) return; emoNext = now + 1200;
+    showBubble(me, t);
+    if (cfg.mode === 'net') netSend({ t: 'emote', i });
+    else if (Math.random() < .6) { const e = epoch; setTimeout(() => { if (e === epoch) showBubble(opp(me), pick(EMO)); }, 900); }
+  });
+  emoMenu.appendChild(b);
+});
+function logLine(html) {
+  const d = document.createElement('div'); d.innerHTML = html; logEl.appendChild(d);
+  while (logEl.children.length > 80) logEl.removeChild(logEl.firstChild);
+  logEl.scrollTop = logEl.scrollHeight;
+}
+function gemsHTML(side) {
+  let h = ''; for (let i = 0; i < 10; i++) h += `<i class="gem${i < S.mana[side] ? ' on' : i < S.maxMana[side] ? ' empty' : ''}"></i>`;
+  return h;
+}
+function badgesHTML(side) {
+  let h = '';
+  if (S.sub[side]) h += '<span class="badge" style="color:#ff9ecb" title="将帅下次被吃时有替身挡刀">替身</span>';
+  if (S.silence[side]) h += '<span class="badge" style="color:#c9a6ff" title="气被抽干，这回合出不了牌">封牌</span>';
+  if (S.owe[side]) h += '<span class="badge" style="color:#3ac0c0" title="竭泽而渔的代价：下个回合没有气">欠气</span>';
+  if (S.cow[side]) h += '<span class="badge" style="color:#9ad0a0" title="中了对牛弹琴：打出的下一张牌会失效">对牛</span>';
+  if (S.turn === side && S.movesLeft > 1) h += `<span class="badge" style="color:#ff9a7a">连走 ${S.movesLeft}</span>`;
+  return h;
+}
+function renderPlates() {
+  const o = opp(me), myTurn = S.turn === me && !S.winner, can = canAct();
+  plateOp.className = 'plate op ' + o + (S.turn === o && !S.winner ? ' turn' : '');
+  plateOp.innerHTML = `<span class="sealK">${CH[o].K}</span><span class="who">${esc(pname(o))}</span><span class="gems">${gemsHTML(o)}</span><span class="mana">${S.mana[o]}/${S.maxMana[o]}</span>${badgesHTML(o)}<span class="sp"></span><span class="mini">${'<i></i>'.repeat(S.hand[o].length)}</span><span class="cnt">牌库 ${S.deck[o].length}</span>`;
+  plateMe.className = 'plate me ' + me + (myTurn ? ' turn' : '');
+  plateMe.innerHTML = `<span class="sealK">${CH[me].K}</span><span class="who">${esc(pname(me))}</span><span class="gems">${gemsHTML(me)}</span><span class="mana">${S.mana[me]}/${S.maxMana[me]}</span>${badgesHTML(me)}<span class="sp"></span><span class="cnt nar">库 ${S.deck[me].length}</span><button type="button" class="emoBtn" id="bEmo" aria-label="喊话">嘲</button><button type="button" id="bEnd" class="endBtn${can ? ' can' : ''}${can && S.movesLeft <= 0 ? ' pulse' : ''}"${can ? '' : ' disabled'}>${S.winner ? '已结束' : myTurn ? '结束回合' : '对手回合'}</button>`;
+  pileEl.innerHTML = `<span><b>${S.deck[me].length}</b>牌库</span>`;
+}
+plateMe.addEventListener('click', e => {
+  if (e.target.closest('#bEnd')) { if (canAct()) submit({ k: 'end' }); }
+  else if (e.target.closest('#bEmo')) emoMenu.classList.toggle('on');
+});
+function showIntroDesc() {
+  descEl.innerHTML = '<b>怎么玩</b><div>点自己的棋子再点落点走棋，每回合走一步；吃掉对方将帅就赢。每回合气珠加一颗并回满、抽一张牌。手牌在底下，出牌靠拖：不用选目标的牌，拖出手牌松手就放；要选目标的牌，拖出去会变成瞄准箭头，指到目标上松手。拖回手牌就是取消。出牌不占走棋步数，忙完点"结束回合"。</div><div class="lore">将帅有天命护体，技能杀不死，只能走棋去吃。手牌最多 8 张，再抽就烧掉。一共 38 种牌，牌库 53 张。</div>';
+}
+function showDesc(sk) {
+  descEl.innerHTML = `<b>${sk.name}</b><span class="pill" style="--c:${sk.color}">${sk.cat} · ${sk.cost} 气 · ${RAR[rarOf(sk)]}</span><div>${sk.desc}</div><div class="lore">${sk.lore}</div>`;
+}
+let toastUntil = 0;
+function setHint() {
+  const T = S && S.targeting;
+  if (T) {
+    const st = T.skill.steps[T.picks.length];
+    hintTxt.textContent = `${T.skill.name}：${st.hint}` + (T.drag ? '，松手释放' : '') + (T.skill.steps.length > 1 ? `（${T.picks.length + 1}/${T.skill.steps.length}）` : '');
+    hintX.hidden = !!T.drag; hintEl.classList.add('on');
+  } else if (hand.carry) { hintTxt.textContent = hand.carry; hintX.hidden = true; hintEl.classList.add('on'); }
+  else if (performance.now() >= toastUntil) hintEl.classList.remove('on');
+}
+function toast(msg) {
+  if (S && S.targeting) return;
+  hintTxt.textContent = msg; hintX.hidden = true; hintEl.classList.add('on');
+  toastUntil = performance.now() + 1500;
+  setTimeout(setHint, 1550);
+}
+function refreshUI(deal = true) {
+  if (!S) return;
+  renderPlates(); syncHand(deal); setHint(); renderNetTag();
+}
+function syncSeg() {
+  $('#mAi').classList.toggle('on', cfg.mode === 'ai'); $('#mNet').classList.toggle('on', cfg.mode === 'net');
+}
+function cancelTarget() { if (S && S.targeting) { S.targeting = null; refreshUI(); } }
+function onCell(r, c) {
+  if (!canAct()) return;
+  const T = S.targeting;
+  if (T) {
+    const st = T.skill.steps[T.picks.length];
+    if (!validTarget(st.kind, T.side, r, c)) { sfx.bonk(); return; }
+    T.picks.push({ r, c }); sfx.select();
+    if (T.picks.length >= T.skill.steps.length) { S.targeting = null; submit({ k: 'cast', side: me, uid: T.uid, picks: T.picks }); }
+    else setHint();
+    return;
+  }
+  const p = B[r][c];
+  if (S.sel && S.selMoves.some(m => m[0] === r && m[1] === c)) { const q = S.sel; S.sel = null; S.selMoves = []; submit({ k: 'move', fr: q.r, fc: q.c, r, c }); return; }
+  if (p && p.side === me) {
+    if (S.movesLeft <= 0) { toast('这回合的步数走完了，可以出牌或结束回合'); return; }
+    S.sel = p; S.selMoves = movesOf(p, S.moveIdx >= 1); sfx.select();
+    if (p.frozen) toast(p.ice ? '它冻住了，动不了' : '它被关着，动不了'); else if (p.tired) toast('它刚到位，这回合歇一手');
+  } else { S.sel = null; S.selMoves = []; }
+}
+function cellAt(ev) {
+  const b = cv.getBoundingClientRect();
+  let c = Math.round(((ev.clientX - b.left) / b.width * W - MX) / CELL), r = Math.round(((ev.clientY - b.top) / b.height * H - MY) / CELL);
+  if (flip) { c = 8 - c; r = 9 - r; }
+  return inB(r, c) ? { r, c } : null;
+}
+cv.addEventListener('pointermove', e => { if (S) S.hover = cellAt(e); });
+cv.addEventListener('pointerleave', () => { if (S) S.hover = null; });
+cv.addEventListener('click', e => { const p = cellAt(e); if (p) onCell(p.r, p.c); });
+cv.addEventListener('contextmenu', e => { e.preventDefault(); cancelTarget(); });
+window.addEventListener('keydown', e => { if (e.key === 'Escape') cancelTarget(); });
+hintX.addEventListener('click', cancelTarget);
+let newArm = 0;
+$('#bNew').addEventListener('click', e => {
+  const btn = e.currentTarget;
+  if (cfg.mode !== 'net') { newLocalGame(); return; }
+  if (!net.started) { showLobby(); return; }
+  if (S.winner || performance.now() < newArm) { newArm = 0; btn.textContent = '新开一局'; rematch(); }
+  else { newArm = performance.now() + 3000; btn.textContent = '再点一次确认'; setTimeout(() => { btn.textContent = '新开一局'; }, 3000); }
+});
+$('#bAgain').addEventListener('click', rematch);
+let quitArm = 0;
+$('#mAi').addEventListener('click', e => {
+  const btn = e.currentTarget;
+  // 联机打到一半，点一下不退，免得手滑把同学晾在房间里
+  if (cfg.mode === 'net' && net.started && S && !S.winner && performance.now() > quitArm) {
+    quitArm = performance.now() + 3000; btn.textContent = '再点一次退出联机'; setTimeout(() => { btn.textContent = '打电脑'; }, 3000); return;
+  }
+  quitArm = 0; btn.textContent = '打电脑'; hideLobby(); netClose(); newLocalGame();
+});
+$('#mNet').addEventListener('click', () => showLobby());
+$('#bSound').addEventListener('click', e => { opt.sound = !opt.sound; e.currentTarget.textContent = '音效 ' + (opt.sound ? '开' : '关'); if (opt.sound) sfx.select(); });
+$('#bShake').addEventListener('click', e => { opt.shake = !opt.shake; e.currentTarget.textContent = '震屏 ' + (opt.shake ? '开' : '关'); });
+
+function layout() {
+  ui.wide = mainEl.clientWidth >= 760;
+  mainEl.classList.toggle('wide', ui.wide); document.body.classList.toggle('narrow', !ui.wide);
+  const vw = window.innerWidth, vh = document.documentElement.clientHeight;
+  ui.cw = ui.wide ? 124 : Math.max(72, Math.min(112, Math.floor((vw - 20) / 3.4)));
+  const ch = ui.cw * CARD_R;
+  document.documentElement.style.setProperty('--cw', ui.cw + 'px');
+  const reserve = ui.wide ? 122 : Math.round(ch * .78);
+  const availH = Math.max(250, vh - topEl.offsetHeight - 14 - 96 - reserve), availW = ui.wide ? mainEl.clientWidth - 300 : mainEl.clientWidth;
+  const w = Math.max(240, Math.min(availW, availH * W / H, 640));
+  boardCol.style.width = w + 'px';
+  sideEl.style.maxHeight = ui.wide ? Math.round(w * H / W + 96) + 'px' : '';
+  const pb = plateMe.getBoundingClientRect();
+  ui.peek = Math.max(reserve - 8, Math.min(ch + 8, vh - pb.bottom - 6));
+  measure(); layoutHand();
+}
+window.addEventListener('resize', layout);
+if (window.ResizeObserver) new ResizeObserver(measure).observe(shaker);
+
+/* ================= 开局与启动 ================= */
+function newLocalGame() {
+  cfg.mode = 'ai'; resetFx();
+  enqueue(() => { loadState(initialSnapshot(newSeed(), { r: { name: '你' }, b: { name: '电脑' } })); logEl.textContent = ''; logLine('开局，你执红先走。'); });
+}
+function start(d) {
+  layout();
+  try { $('#nick').value = localStorage.getItem('luandou.nick') || ''; } catch (e) {}
+  if (d && d.v === 2 && d.state && Array.isArray(d.state.pieces) && !d.state.winner) {
+    try { cfg.mode = 'ai'; loadState(d.state, { deal: false }); logLine('接着刚才那局。'); if (S.turn !== me) aiTurn(); layout(); return; } catch (e) {}
+  }
+  newLocalGame(); layout();
+  // 从游戏服务器打开时才有联机；带 ?room= 的邀请链接直接进房间
+  net.avail = !!window.LUANDOU_SERVER;
+  if (net.avail) {
+    let saved = null; try { saved = sessionStorage.getItem('luandou.room'); } catch (e) {}
+    const code = new URLSearchParams(location.search).get('room');
+    const okc = !!code && /^\d{4}$/.test(code);
+    if (saved && /^\d{4}$/.test(saved) && (!okc || saved === code)) { netOpen(saved); showLobby('正在回到房间…'); }      // 刷新页面：回原来的房间
+    else if (okc) { $('#roomCode').value = code; $('#lobbyForm').classList.add('invite'); $('#bJoin').className = 'go'; showLobby(`同学邀请你进 ${code} 号房间。起个名号，点"加入"。`); }
+  }
+}
+
+// 书法字体到了以后，重画棋子、河界和牌面
+if (document.fonts && document.fonts.load) {
+  const chars = '帅仕相马车炮兵龙将士象卒楚河汉界泰山火牢叛替关鹿是你的回合对手将军？！皇猴冰吉凶哞吱饼魔乱舞妖鬼' + SKILLS.map(s => s.glyph).join('');
+  document.fonts.load('32px "Ma Shan Zheng"', chars).then(list => {
+    if (!list || !list.length) return;
+    DF = { w: '400', fam: '"Ma Shan Zheng",' + KAI };
+    for (const k in sprites) delete sprites[k];
+    for (const k in arts) delete arts[k];
+    boardImg = buildBoard();
+    cardsEl.querySelectorAll('.cardEl').forEach(paintArt);
+    layout();
+  }).catch(() => {});
+}
+
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(() => (S && cfg.mode === 'ai' ? { v: 2, state: snap() } : {}));
+if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+
+// 调试口
+window.__qi = { get S() { return S; }, get B() { return B; }, get me() { return me; }, SKILLS, SK, net, cfg, snap, submit };
+})();
+</script>
+</body>
+</html>
