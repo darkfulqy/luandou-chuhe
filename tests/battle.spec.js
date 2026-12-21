@@ -95,13 +95,26 @@ test('7、9、11 路切换不丢子，山地阻断车炮，体型、泥潭与泉
   expect(result).toEqual({dims:[[7,32,3],[9,32,4],[11,32,5]],cannonBlocked:true,diagonal:true,horse:true,stuck:2,energy:2,hand:5,terrain:0,size:0});
 });
 
-test('视角旋转和俯视切换后仍能选中正确的棋子',async({page})=>{
+test('棋盘正对玩家，拖动只调俯角，切换俯视后落点准确',async({page})=>{
   await fixture(page);
   await page.waitForFunction(()=>document.querySelector('#perspective').disabled || document.querySelector('#model').width>300);
   const el=page.locator('#cv');
   const b=await el.boundingBox();
-  await page.mouse.move(b.x+100,b.y+100);await page.mouse.down();
-  await page.mouse.move(b.x+154,b.y+144,{steps:4});await page.mouse.up();
+  const edges=()=>page.evaluate(()=>[0,9].map(r=>[0,8].map(c=>__qi.cellPage(r,c))));
+  const front=await edges();
+  for (const [left,right] of front) expect(left[1]).toBeCloseTo(right[1],5);
+  expect(front[0][0][0]).toBeCloseTo(front[1][0][0],5);
+  if (await page.isEnabled('#perspective')) {
+    await page.mouse.move(b.x+100,b.y+100);await page.mouse.down();
+    await page.mouse.move(b.x+210,b.y+100,{steps:4});
+    expect(await edges()).toEqual(front);
+    await page.mouse.move(b.x+240,b.y+144,{steps:4});await page.mouse.up();
+    const tilted=await edges();
+    for(const [left,right] of tilted) expect(left[1]).toBeCloseTo(right[1],5);
+    expect(tilted[1][0][1]-tilted[0][0][1]).toBeLessThan(front[1][0][1]-front[0][0][1]);
+    await page.click('#camReset');
+    expect(await edges()).toEqual(front);
+  }
   await page.mouse.click(...await page.evaluate(()=>__qi.cellPage(6,6)));
   expect(await page.evaluate(()=>__qi.S.sel?.c)).toBe(6);
   if (await page.isEnabled('#perspective')) await page.click('#perspective');
