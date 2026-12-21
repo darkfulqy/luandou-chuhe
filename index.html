@@ -337,7 +337,7 @@ body.narrow .plate{gap:5px}
       </div>
       <dialog id="guideDialog" aria-labelledby="bookTitle">
         <div class="guideTop"><b id="bookTitle">山河与暗谋</b><button id="closeBook" class="btn strong">关闭</button></div>
-        <p>拖动棋盘旋转视角，滚轮缩放。每方可布置三道不同的暗谋，触发一次即消失。打开图鉴时仍会计时。</p>
+        <p>上下拖动调整俯角，滚轮缩放。每方可布置三道不同的暗谋，触发一次即消失。打开图鉴时仍会计时。</p>
         <div id="book"></div>
       </dialog>
 
@@ -1129,9 +1129,6 @@ function buildBoard() {
 }
 let boardImg = buildBoard();
 
-function applyView(c) {
-  c.translate(W / 2, H / 2); if (view.rot) c.rotate(view.rot); c.scale(view.zoom, view.zoom); c.translate(-W / 2, -H / 2);
-}
 function drawPiece(c, p) {
   const s = p.scale * scaleOf(p); if (s < .01 || Math.abs(p.sx) < .01 || p.alpha < .01) return;
   const type = p.skinT || p.type, form = p.skinF != null ? p.skinF : p.form, look = type === 'K' && form ? 'K' + form : type;
@@ -1218,28 +1215,25 @@ function drawSel(c) {
   }
   c.restore();
 }
-const model = $('#model'), camera = { yaw:.055, tilt:.56, zoom:1, flat:false };
+const model = $('#model'), defaultTilt = .56;
+const camera = { tilt:defaultTilt, zoom:1, flat:false };
 let stage, stageTried=false, surface, surfaceKey='', renderKey='', fontVersion=0;
 function tableWidth() { return 96 + (COLS-1)*CELL; }
 function lens() {
   const flat = camera.flat || !stage, w = tableWidth();
-  const yaw = (flat ? 0 : camera.yaw) + view.rot, tilt = flat ? 0 : camera.tilt;
-  const co=Math.cos(yaw), si=Math.sin(yaw), ct=Math.cos(tilt), st=Math.sin(tilt);
-  const wide=w*Math.abs(co)+H*Math.abs(si), high=ct*(w*Math.abs(si)+H*Math.abs(co));
-  const scale = Math.min((W-5)/wide, (H-(flat?0:46))/high) * (flat?1:camera.zoom) * view.zoom;
-  return { w,yaw,tilt,scale,co,si,ct,st };
+  // Keep the camera over the centre file. Pitch only foreshortens the ranks.
+  const tilt = flat ? 0 : camera.tilt, ct=Math.cos(tilt), st=Math.sin(tilt);
+  const scale = Math.min((W-5)/w, (H-(flat?0:46))/(H*ct)) * (flat?1:camera.zoom) * view.zoom;
+  return { w,yaw:0,tilt,scale,ct,st };
 }
 function project(x,y,z=0) {
-  const {co,si,ct,st,scale}=lens(), dx=x-W/2,dy=y-H/2;
-  return [W/2+scale*(co*dx-si*dy), H/2+scale*(ct*(si*dx+co*dy)-st*z)];
+  const {ct,st,scale}=lens();
+  return [W/2+scale*(x-W/2), H/2+scale*(ct*(y-H/2)-st*z)];
 }
 function pickCell(x,y) {
-  const {co,si,ct,scale,st}=lens();
+  const {ct,scale,st}=lens();
   const u=(x-W/2)/scale, v=(y-H/2)/scale;
-  const at=z=>{
-    const d=(v+st*z)/ct;
-    return [co*u+si*d+W/2, co*d-si*u+H/2];
-  };
+  const at=z=>[u+W/2,(v+st*z)/ct+H/2];
   if (st && S) {
     // Hit the elevated disk before testing the board plane.
     for (const p of all()) {
@@ -1253,7 +1247,7 @@ function pickCell(x,y) {
   return inB(r,c)?{r,c}:null;
 }
 function resetCamera() {
-  Object.assign(camera,{yaw:0,tilt:.56,zoom:1,flat:false});
+  Object.assign(camera,{tilt:defaultTilt,zoom:1,flat:false});
   if(!stage) camera.flat=true;
   syncCamera();
 }
@@ -1284,7 +1278,7 @@ let dragView=null, turned=false;
 cv.addEventListener('pointerdown',e=>{
   turned=false;
   if(camera.flat || e.button!==0 || !e.isPrimary) return;
-  dragView={x:e.clientX,y:e.clientY,id:e.pointerId,yaw:camera.yaw,tilt:camera.tilt};
+  dragView={x:e.clientX,y:e.clientY,id:e.pointerId,tilt:camera.tilt};
   cv.setPointerCapture(e.pointerId);
 });
 cv.addEventListener('pointermove',e=>{
@@ -1292,7 +1286,6 @@ cv.addEventListener('pointermove',e=>{
   const dx=e.clientX-q.x,dy=e.clientY-q.y;
   if(!turned && Math.hypot(dx,dy)<7) return;
   turned=true;
-  camera.yaw=clamp(q.yaw+dx*.006,-Math.PI,Math.PI);
   camera.tilt=clamp(q.tilt+dy*.005,0,1);
 });
 for(const event of ['pointerup','pointercancel']) cv.addEventListener(event,()=>{dragView=null;});
@@ -1335,10 +1328,20 @@ function tokenFace(t) {
 function drawBoard() {
   if(!S) return;
   initStage();
-  const f=lens(), ps=all().sort((a,b)=>a.z-b.z);
+  const f=lens();
+  let ps=all().sort((a,b)=>a.z-b.z);
+  // 天翻地覆只转动棋阵，棋盘和镜头保持水平。转动时收拢棋阵，避免边角出界。
+  if (view.rot) {
+    const co=Math.cos(view.rot), si=Math.sin(view.rot);
+    const fit=Math.min(f.w/(f.w*Math.abs(co)+H*si), H/(H*Math.abs(co)+f.w*si));
+    ps=ps.map(p=>{
+      const dx=p.x-W/2, dy=p.y-H/2;
+      return {...p, x:W/2+fit*(co*dx-si*dy), y:H/2+fit*(si*dx+co*dy), scale:p.scale*fit};
+    });
+  }
   if(camera.flat) {
     g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);g.save();
-    g.translate(W/2,H/2);g.scale(f.scale,f.scale);g.rotate(f.yaw);g.translate(-W/2,-H/2);
+    g.translate(W/2,H/2);g.scale(f.scale,f.scale);g.translate(-W/2,-H/2);
     g.drawImage(boardImg,(W-f.w)/2,0,f.w,H);paintLand(g);drawMarks(g);
     for(const effect of fxs) if(effect.under && effect.t>=0) {g.save();effect.draw(g,effect.t);g.restore();}
     for(const p of ps) drawPiece(g,p);
@@ -1355,7 +1358,7 @@ function drawBoard() {
     return {key,side,gold:type==='L'||form==='e',source:p,x:p.x,y:p.y,scale:p.scale*scaleOf(p)*Math.sqrt(p.alpha),
       sx:p.sx,rot:p.rot,lift:motion+(p===S.sel?9:0),size:p.size,sub};
   });
-  const key=stateKey+JSON.stringify([f.yaw,f.scale,f.tilt,tokens.map(p=>[p.key,p.x,p.y,p.scale,p.rot,p.sx,p.lift])]);
+  const key=stateKey+JSON.stringify([f.scale,f.tilt,tokens.map(p=>[p.key,p.x,p.y,p.scale,p.rot,p.sx,p.lift])]);
   if(key===renderKey && !under) return;
   renderKey=under?'':key;
   const dirty=under || stateKey!==surfaceKey;
@@ -1385,7 +1388,7 @@ function drawFx() {
   if (!busy) return;
   const s = geo.sc * fdpr; fg.setTransform(s, 0, 0, s, geo.ox * fdpr, geo.oy * fdpr);
   fg.save();
-  const f=lens();fg.translate(W/2,H/2);fg.scale(f.scale,f.scale*f.ct);fg.rotate(f.yaw);fg.translate(-W/2,-H/2);
+  const f=lens();fg.translate(W/2,H/2);fg.scale(f.scale,f.scale*f.ct);fg.translate(-W/2,-H/2);
   for (const q of ghosts) drawGhost(fg, q);
   for (const f of fxs) if (!f.under && f.t >= 0) { fg.save(); f.draw(fg, f.t); fg.restore(); }
   drawParts(fg);
@@ -1798,7 +1801,7 @@ const SKILLS = [
       logLine(`${ts.length} 枚车炮被说成了马`);
     } },
   { id: 'tfdf', name: '天翻地覆', cost: 10, cat: '乱', glyph: '翻', color: '#d07aff', short: '双方棋子整盘对调',
-    desc: '棋盘原地转半圈，双方的棋子互换主人：你的烂摊子归他，他的好局归你。手牌和气不换。', lore: '天和地都倒了个儿，形容变化大到面目全非。',
+    desc: '棋子转过半圈，双方的棋子互换主人：你的烂摊子归他，他的好局归你。手牌和气不换。', lore: '天和地都倒了个儿，形容变化大到面目全非。',
     ai: s => material(s) < material(opp(s)) - 40 ? [] : null,
     async run() {
       S.sel = null; S.selMoves = []; sfx.rumble(); setTint('#3a0a4a', .3);
