@@ -4,7 +4,7 @@
 
 打出「调虎离山」，把对方的将拖到河边，再让埋伏好的车冲过去。也可以给自己的帅来一张「黄袍加身」，从此能走车、能跳马，还能杀出九宫。
 
-![松林古战场，河岸与中场散落着残盾、断戟和箭簇](docs/game.png)
+![楚汉战场，棋盘边缘长旌迎风，中场散落青铜戈、长矛和折箭](docs/game.png)
 
 ## 自选牌组
 
@@ -114,7 +114,7 @@ npm test
 - [index.html](index.html) 包含棋规、技能、电脑对手、Canvas 绘图和音效。搜索 `SKILLS` 可找到卡牌定义。
 - [board3d.js](board3d.js) 使用本地 [Three.js](vendor/README.md) 绘制立体棋盘、棋子和山峰。Three.js 按 MIT 许可分发。
 - [builder.js](builder.js) 和 [builder.css](builder.css) 实现选牌与牌组管理，[deck-rules.js](deck-rules.js) 在浏览器与服务器之间共用组牌规则。
-- [relics.js](relics.js) 绘制中场的破损兵器。松树和兵器只作装饰，不占格，也不影响行棋。
+- [relics.js](relics.js) 绘制带红缨的青铜戈、柳叶矛和断箭。[standards.js](standards.js) 绘制两军的长旌与河畔战旗。启用系统减动设置时，战旗和河面会静止。松树、军旗与兵器都不占格。
 - [terrain.js](terrain.js) 绘制泥土、草木、战旗和金色棋线。[river.js](river.js) 用网格模拟过河和岸边落子的涟漪，俯视模式使用简化的流动水纹。[impact.js](impact.js) 绘制落子扬尘和吃子碎片。
 - [rules.js](rules.js) 在联机服务器与单机模式之间共享暗谋触发和路径判定。
 - [server.js](server.js) 用 Node.js 内置模块提供页面、在线大厅、邀请、观战、回合计时与棋局同步。

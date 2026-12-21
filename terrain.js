@@ -184,7 +184,7 @@ window.ChuheTerrain = (() => {
 
   // Positions are kept outside the first and last files, even on the narrow board.
   function scenery(w,h) {
-    const trees = [], rocks = [], grass = [], flags = [];
+    const trees = [], rocks = [], grass = [];
     const rnd = random(31529);
     for (const right of [false,true]) {
       const sideX = x => right ? w-x : x;
@@ -194,7 +194,6 @@ window.ChuheTerrain = (() => {
         : [[15,96,51],[10,122,28],[13,153,35],[14,217,43],[11,278,26],
            [14,406,46],[9,431,27],[13,513,34],[14,594,50],[12,612,23]];
       for (const [x,y,size] of grove) trees.push(pine(sideX(x),y,size,Math.floor(rnd()*1e6),w));
-      flags.push({x:sideX(12),y:right?361:352,sign:right?-1:1});
       for (let i=0;i<32;i++) {
         const x = sideX(9+rnd()*21), y = 18+rnd()*(h-36);
         if (Math.abs(y-h/2)>25) rocks.push({x,y,size:2+rnd()*5});
@@ -213,7 +212,7 @@ window.ChuheTerrain = (() => {
         }
       }
     }
-    return {trees,rocks,grass,flags};
+    return {trees,rocks,grass};
   }
 
   function ellipse(c,x,y,rx,ry,angle,fill) {
@@ -320,7 +319,7 @@ window.ChuheTerrain = (() => {
     c.save();
     c.drawImage(soil(w,h),0,0,w,h);
     scars(c,w,h,rnd);
-    const {trees,rocks,grass,flags}=scenery(w,h);
+    const {trees,rocks,grass}=scenery(w,h);
     for(const {x,y,size,sprays} of trees) {
       shadow(c,x,y,size*.44);
       // Broken silhouettes of the boughs cast towards the lower right.
@@ -338,7 +337,6 @@ window.ChuheTerrain = (() => {
       ellipse(c,x-1,y-.8,size*.42,size*.35,0,'#c4b184');
     }
     for(const {x,y,size} of grass) brush(c,x,y,size,rnd);
-    for(const {x,y} of flags) shadow(c,x,y,13);
     const river=c.createLinearGradient(0,h/2-31,0,h/2+31);
     river.addColorStop(0,'#396866');river.addColorStop(.48,'#143c41');river.addColorStop(1,'#40716b');
     c.fillStyle=river;c.fillRect(edge,h/2-31,w-2*edge,62);
@@ -350,7 +348,7 @@ window.ChuheTerrain = (() => {
   // Two static batches share the scene: opaque bark, rocks and grass, then needle sprays.
   // Local positions use screen X / Y, with Z rising above the board.
   function decorate(T,table,w,h) {
-    const {trees,rocks,grass,flags}=scenery(w,h);
+    const {trees,rocks,grass}=scenery(w,h);
     const rnd=random(91281);
     const positions=[],colors=[],barkUV=[],palette=new Map();
     function tri(a,b,c,hex,light=1,tex) {
@@ -377,9 +375,6 @@ window.ChuheTerrain = (() => {
     }
     function cap(rim,top,color) {
       for(let i=0;i<rim.length;i++) tri(rim[i],top,rim[(i+1)%rim.length],color,.84+rnd()*.34);
-    }
-    function pole(x,y,height,radius) {
-      band(ring(x,y,0,radius,5),ring(x,y,height,radius*.65,5),0x6c3a1b);
     }
     const needles=[],uv=[],tints=[], detail=random(14589);
     // Ring cross-sections follow the local tangent of the branch. Irregular
@@ -449,20 +444,6 @@ window.ChuheTerrain = (() => {
         const dx=(rnd()-.5)*6, dy=(rnd()-.5)*4;
         tri([x+dx-1,y+dy,.16],[x+dx+1,y+dy,.16],
           [x+dx*2+1,y+dy*2,size*(.4+rnd()*.8)],rnd()<.55?0x8d9a44:0xc5aa55);
-      }
-    }
-    for(const {x,y,sign} of flags) {
-      pole(x,y,55,1.65);
-      cap(ring(x,y,54,2.5,5),[x,y,62],0xe0ac50);
-      // Torn vertical silk pennants with a brass hem.
-      const line=(i,z)=>[x+sign*i*4,y+Math.sin(i*1.48)*2.5,z-i*.62];
-      for(let i=0;i<6;i++) {
-        const hem=i<4?23:23+(i-3)*4;
-        const next=i<3?23:23+(i-2)*4;
-        tri(line(i,51),line(i+1,51),line(i+1,49),0xf9bb56);
-        tri(line(i,51),line(i+1,49),line(i,49),0xf9bb56);
-        tri(line(i,49),line(i+1,49),line(i+1,next),0xb32c16);
-        tri(line(i,49),line(i+1,next),line(i,hem),0xc5381a);
       }
     }
     const geo=new T.BufferGeometry();

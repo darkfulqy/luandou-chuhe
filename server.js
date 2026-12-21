@@ -346,7 +346,7 @@ function recv(req, res, u) {
 const server = http.createServer((req, res) => {
   let u; try { u = new URL(req.url, 'http://x'); } catch (e) { res.writeHead(400); return res.end(); }
   const p = u.pathname;
-  if (req.method === 'GET' && ['/rules.js','/deck-rules.js','/builder.js','/builder.css','/relics.js','/board3d.js','/terrain.js','/river.js','/impact.js','/vendor/three.min.js','/vendor/three.LICENSE'].includes(p)) {
+  if (req.method === 'GET' && ['/rules.js','/deck-rules.js','/builder.js','/builder.css','/relics.js','/standards.js','/board3d.js','/terrain.js','/river.js','/impact.js','/vendor/three.min.js','/vendor/three.LICENSE'].includes(p)) {
     return fs.readFile(path.join(__dirname, p.slice(1)), (err, data) => {
       res.writeHead(err ? 404 : 200, { 'Content-Type': p.endsWith('.js') ? 'text/javascript; charset=utf-8' : p.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/plain', 'Cache-Control':'no-cache' });
       res.end(err ? 'not found' : data);
