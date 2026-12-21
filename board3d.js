@@ -1,0 +1,128 @@
+// The tabletop is the XY plane. A right-handed +Z axis points out of the wood.
+// Board coordinates stay in logical pixels, so the same projection works for touch and mouse.
+window.createBoard3D = function createBoard3D(canvas, T, width, height) {
+  if (!T) return null;
+  const gl = canvas.getContext('webgl2', { alpha:true, antialias:true });
+  if (!gl) return null;
+  const renderer = new T.WebGLRenderer({ canvas, context:gl, alpha:true, antialias:true });
+  renderer.setPixelRatio(Math.min(2, Math.max(1.35, window.devicePixelRatio || 1)));
+  renderer.setSize(width, height, false);
+  const scene = new T.Scene();
+  const camera = new T.OrthographicCamera(-width/2,width/2,height/2,-height/2,1,3000);
+  camera.position.z = 1500;
+  const pitch = new T.Group(), table = new T.Group();
+  scene.add(pitch); pitch.add(table);
+  scene.add(new T.HemisphereLight(0xffefd8,0x8e93b2,1.45));
+  const sun = new T.DirectionalLight(0xffecd1,2.25);
+  sun.position.set(-480,350,670); scene.add(sun);
+  const rim = new T.DirectionalLight(0xffce85,1.3);
+  rim.position.set(540,-220,150); scene.add(rim);
+  const materials = new Map(), shapes = new Map();
+  function paint(color,metal=false) {
+    const key = color+':'+metal;
+    if (!materials.has(key)) materials.set(key,new T.MeshStandardMaterial({
+      color, metalness:metal ? .56 : .08, roughness:metal ? .34 : .51,
+    }));
+    return materials.get(key);
+  }
+  function add(parent, shape, mat, x,y,z) {
+    const obj = new T.Mesh(shape,mat); obj.position.set(x,y,z); parent.add(obj); return obj;
+  }
+  function shape(key, make) {
+    if (!shapes.has(key)) shapes.set(key,make());
+    return shapes.get(key);
+  }
+  function box(w,h,d,z,mat) {
+    const m=add(table,shape('cube',()=>new T.BoxGeometry()),mat,0,0,z);
+    m.scale.set(w,h,d); return m;
+  }
+  function texture(c) {
+    const map=new T.CanvasTexture(c);
+    map.colorSpace=T.SRGBColorSpace;
+    map.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+    return map;
+  }
+  const gold=paint(0xe6b662,true), base=paint(0x391b10), ebony=paint(0x20120e);
+  const edges=[
+    box(width-10,height-10,10,-24,ebony), box(width-7,height-7,2,-18,gold),
+    box(width-4,height-4,13,-11,base), box(width,height,2,-4,gold),
+    box(width,height,3,-1.6,paint(0x704026)),
+  ];
+  const plane = shape('plane',()=>new T.PlaneGeometry());
+  const surface = add(table,plane,new T.MeshBasicMaterial(),0,0,0);
+  let ground;
+  const shadowCanvas=document.createElement('canvas');
+  shadowCanvas.width=shadowCanvas.height=96;
+  const ctx=shadowCanvas.getContext('2d'), shade=ctx.createRadialGradient(48,48,16,48,48,48);
+  shade.addColorStop(0,'#080301e8'); shade.addColorStop(.58,'#0b0503ae'); shade.addColorStop(1,'#09050300');
+  ctx.fillStyle=shade;ctx.fillRect(0,0,96,96);
+  const shadow=new T.MeshBasicMaterial({map:texture(shadowCanvas),transparent:true,depthWrite:false});
+  const pieces=[], rocks=[], faces=new Map();
+  function coin(parent,r1,r2,z,h,mat) {
+    const mesh=add(parent,shape('disc'+[r1,r2,h],()=>new T.CylinderGeometry(r1,r2,h,48)),mat,0,0,z);
+    mesh.rotation.x=Math.PI/2;
+    return mesh;
+  }
+  function newPiece() {
+    const body=new T.Group(); table.add(body);
+    const contact=add(table,plane,shadow,0,0,.45);
+    const foot=coin(body,26,24,2.1,4,ebony);
+    coin(body,26.4,26,4.8,1.4,gold);
+    const barrel=coin(body,26,26.4,9,7,base);
+    coin(body,26.4,26,13,1.5,gold);
+    const lip=coin(body,24,26.4,15,3,base);
+    const face=add(body,shape('face',()=>new T.CircleGeometry(25,64)),null,0,0,16.6);
+    const ring=add(body,shape('rim',()=>new T.TorusGeometry(24.8,.86,7,56)),gold,0,0,16.6);
+    return { body,contact,foot,barrel,lip,face,ring };
+  }
+  function mountain() {
+    const group=new T.Group();table.add(group);
+    for(const [x,y,r,h,color] of [[0,4,21,42,0x557b80],[-14,-6,13,22,0x8cabaa],[12,-8,12,29,0x487074]]) {
+      const cone=shape('rock',()=>new T.ConeGeometry(1,1,6));
+      const peak=add(group,cone,paint(color),x,y,h/2);
+      peak.rotation.x=Math.PI/2;peak.scale.set(r,h,r);
+      const snow=add(group,cone,paint(0xddeae6),x,y,h*.865);
+      snow.rotation.x=Math.PI/2;snow.scale.set(r*.29,h*.29,r*.29);
+    }
+    return group;
+  }
+  function render(frame) {
+    const { w, tilt, yaw, scale, board, dirty, tokens, hills, faceFor } = frame;
+    pitch.rotation.x=-tilt; pitch.scale.setScalar(scale); table.rotation.z=-yaw;
+    if (board !== ground) {
+      surface.material.map?.dispose();
+      surface.material.map=texture(board); surface.material.needsUpdate=true;
+      surface.scale.set(w,height,1); ground=board;
+      edges.forEach((edge,i)=>{ edge.scale.x=w-[10,7,4,0,0][i]; });
+    } else if (dirty) surface.material.map.needsUpdate=true;
+    for (let i=0;i<Math.max(tokens.length,pieces.length);i++) {
+      const slot=pieces[i] ||= newPiece();
+      const p=tokens[i];
+      slot.body.visible=slot.contact.visible=!!p;
+      if (!p) continue;
+      const {body,contact,foot,barrel,lip,face,ring}=slot;
+      const x=p.x-width/2, y=height/2-p.y;
+      body.position.set(x,y,p.lift);
+      body.rotation.z=-p.rot;
+      body.scale.set(p.scale*Math.abs(p.sx),p.scale,p.scale);
+      contact.position.set(x+3+p.lift*.18,y-4-p.lift*.24,.45);
+      contact.scale.setScalar(77*p.scale+p.lift*.28);
+      const red=p.side==='r', color=p.gold?0xa45a0d:red?0x9f1b13:0x263446;
+      foot.material=paint(red?0x59120d:0x141b23);
+      barrel.material=lip.material=paint(color);
+      ring.material=paint(p.size===1?0xffdd54:p.size===-1?0x6af9e3:red?0xffce78:0xb5d3e5,true);
+      if (!faces.has(p.key)) faces.set(p.key,new T.MeshBasicMaterial({map:texture(faceFor(p)),transparent:true}));
+      face.material=faces.get(p.key);
+    }
+    for(let i=0;i<Math.max(hills.length,rocks.length);i++) {
+      const m=rocks[i] ||= mountain(); m.visible=!!hills[i];
+      if(m.visible) m.position.set(hills[i].x-width/2,height/2-hills[i].y,1);
+    }
+    renderer.render(scene,camera);
+  }
+  function clearFaces() {
+    for (const face of faces.values()) { face.map.dispose();face.dispose(); }
+    faces.clear();
+  }
+  return { render, clearFaces };
+};
