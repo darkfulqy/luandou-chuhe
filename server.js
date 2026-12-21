@@ -21,12 +21,12 @@ function push(p, data) {
 function all(room, data) {
   for (const p of [...room.players, ...room.viewers]) push(p, data);
 }
-function createRoom() {
+function createRoom(timed=false) {
   if (rooms.size >= 300) return null;
   for (let i = 0; i < 80; i++) {
     const code = String(randomInt(1000, 10000));
     if (rooms.has(code)) continue;
-    const room = { code, players: [], viewers: new Set(), state: null, expires: Date.now() + GRACE };
+    const room = { code, timed, players: [], viewers: new Set(), state: null, expires: Date.now() + GRACE };
     rooms.set(code, room);
     return code;
   }
@@ -129,7 +129,7 @@ function snapshot(room, p, t, info) {
     const own = !p.watch && room.players[state.players[entry.side].seat] === p;
     return !own && Strategy.isPlan(entry.cardId) ? { ...entry, cardId:'mask' } : entry;
   }) : undefined;
-  push(p, { t, state, plans, history, gid: state.gid, n: state.n, remaining: Math.max(0, room.deadline - Date.now()), info });
+  push(p, { t, state, plans, history, gid: state.gid, n: state.n, remaining: room.timed ? Math.max(0, room.deadline - Date.now()) : null, info });
 }
 function publish(room, t, info) {
   for (const p of [...room.players, ...room.viewers]) snapshot(room, p, t, info);
@@ -172,13 +172,13 @@ function begin(room, act, expired = false) {
   for (const p of room.players) push(p, room.pending);
 }
 function expire(room) {
-  if (!room.state || room.state.winner || room.pending) return;
+  if (!room.timed || !room.state || room.state.winner || room.pending) return;
   if (Date.now() < room.deadline) return arm(room);
   begin(room, { k: 'end', seed: randomInt(1, 2147483647) }, true);
 }
 function arm(room) {
   clearTimeout(room.timer);
-  if (!room.state.winner) room.timer = setTimeout(() => expire(room), Math.max(0, room.deadline - Date.now()));
+  if (room.timed && !room.state.winner) room.timer = setTimeout(() => expire(room), Math.max(0, room.deadline - Date.now()));
 }
 function validPlacement(pieces, cols) {
   const occupied = new Set();
@@ -232,7 +232,7 @@ function events(req, res, u) {
   }
   if (watch) room.viewers.add(p);
   else if (room && !seat) room.players.push(p);
-  push(p, { t: 'hello', id: p.id, needDeck:!!p.needDeck, seat: room ? room.players.indexOf(p) : -1 });
+  push(p, { t: 'hello', id: p.id, timed:!!room?.timed, needDeck:!!p.needDeck, seat: room ? room.players.indexOf(p) : -1 });
   if (room) {
     peers(room);
     if (room.state) snapshot(room, p, 'resume');
@@ -276,7 +276,7 @@ function command(p, m) {
       if (!target || target.room || target.mode !== 'idle' || other || s) return 'busy';
       if (Date.now() - (p.invited || 0) < 1500) return 'slow';
       p.invited = Date.now();
-      push(target, { t: 'invite', name: p.name, room: r.code });
+      push(target, { t: 'invite', name: p.name, room: r.code, timed:r.timed });
       break;
     }
     case 'start':
@@ -285,13 +285,13 @@ function command(p, m) {
       dealPlans(r, m.state, true);
       r.state = m.state;
       r.pending = null;
-      r.deadline = Date.now() + TURN;
+      r.deadline = r.timed ? Date.now() + TURN : null;
       arm(r); publish(r, 'start'); roster();
       break;
     case 'act':
       if (!s || s.winner || r.pending || s.gid !== m.gid || m.n !== s.n + 1 ||
           r.players[s.players[s.turn].seat] !== p || !['move','cast','end'].includes(m.act?.k)) return 'stale';
-      if (Date.now() >= r.deadline) { expire(r); return 'late'; }
+      if (r.timed && Date.now() >= r.deadline) { expire(r); return 'late'; }
       return begin(r, m.act);
     case 'sync': {
       const pending = r.pending;
@@ -305,7 +305,7 @@ function command(p, m) {
       dealPlans(r, m.state, false);
       r.placed = null; r.pending = null;
       r.state = m.state;
-      if (end) r.deadline = Date.now() + TURN;
+      if (end) r.deadline = r.timed ? Date.now() + TURN : null;
       arm(r);
       const { act } = pending;
       const cardId = act.k === 'cast' ? s.hand[s.turn].find(c => c.uid === act.uid)?.id : null;
@@ -362,7 +362,7 @@ const server = http.createServer((req, res) => {
   }
   if (req.method === 'GET' && p === '/api/ping') return json(res, 200, { luandou: 1 });
   if (req.method === 'POST' && p === '/api/create') {
-    const room = createRoom();
+    const room = createRoom(u.searchParams.get('timed')==='1');
     return room ? json(res, 200, { room }) : json(res, 503, { err: 'busy' });
   }
   if (req.method === 'GET' && p === '/api/events') return events(req, res, u);

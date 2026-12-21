@@ -3,13 +3,11 @@
   'use strict';
   const tau = 2*Math.PI, gap = 64, edge = 48;
   const placement = (w,h) => ({
-    ge:[w/2-108,h/2-196], mao:[w/2+78,h/2+127],
-    broken:[w/2+94,h/2-133], arrows:[w/2-96,h/2+64],
+    ge:[w/2-94,h/2-108], mao:[w/2+86,h/2+151],
     scree:[[w/2+159,h/2-192],[w/2-157,h/2+192],[w/2-32,h/2-64],[w/2+157,h/2+127]]
   });
 
-  // The gold inlay passes in front of each shaft. The 2px half-gap matches
-  // the line and its shadow, with chamfers around marked starting points.
+  // Leave a margin around the inlay, with chamfers at marked starting points.
   function protectGrid(c,cols) {
     const middle=(cols-1)/2;
     const notch=(r,f)=>{
@@ -21,7 +19,7 @@
     c.beginPath();
     for(let r=0;r<9;r++) for(let f=0;f<cols-1;f++) {
       if(r===4 || ((r<2 || r>=7) && (f===middle-1 || f===middle))) continue;
-      const x=edge+f*gap, y=edge+r*gap, d=2;
+      const x=edge+f*gap, y=edge+r*gap, d=4;
       const a=notch(r,f), b=notch(r,f+1), u=notch(r+1,f+1), v=notch(r+1,f);
       c.moveTo(x+a,y+d); c.lineTo(x+gap-b,y+d); c.lineTo(x+gap-d,y+b);
       c.lineTo(x+gap-d,y+gap-u); c.lineTo(x+gap-u,y+gap-d); c.lineTo(x+v,y+gap-d);
@@ -68,7 +66,7 @@
     function mound(x,y,size) {
       smear(x,y,size*1.7,size*.85,'#29160cd4');
       for(let i=0;i<20;i++) {
-        const px=x+(rnd()-.5)*size*2, py=y+(rnd()-.5)*size, r=.35+rnd()**2*1.9;
+        const px=x+(rnd()-.5)*size*2, py=y+(rnd()-.5)*size, r=.23+rnd()**2*1.22;
         dot(px+.48,py+.76,r,r*.76,'#26160c8f');
         dot(px,py,r,r*.72,i%2?'#67412c':'#815237');
         dot(px-.28,py-.4,r*.7,r*.22,'#c29b6a95');
@@ -85,10 +83,10 @@
     function bronze(d,fill,x,y,width,height) {
       const body=paint(d,fill,'#211d12',.95);
       c.save();c.clip(body);
-      for(let i=0;i<17;i++) {
+      for(let i=0;i<6;i++) {
         const sx=x+width*rnd(), sy=y+height*rnd();
         for(let j=0;j<7;j++) {
-          const a=tau*rnd(),r=.2+rnd()**2*1.4;
+          const a=tau*rnd(),r=.18+rnd()**2*.68;
           dot(sx+Math.cos(a)*rnd()*4,sy+Math.sin(a)*rnd()*2,
             r,r*.72,j%3?'#22574892':'#77a7858f',a);
         }
@@ -96,126 +94,92 @@
       grit(x,y,width,height,Math.ceil(width*height*.13));
       c.restore();
     }
-    // Lacquered wood with an ironwood core exposed where the shaft split.
-    function shaft(start,end,broken) {
-      const length=end-start;
-      smear(start+length*.49,2.8,length*.65,9,'#170c05ad');
-      c.fillStyle='#1c0d06a8';c.fillRect(start,1,length,4.4);
-      const edge=broken ? 'l8 1 -5 1.5 4 1 -8 3.5' : 'v7';
-      const shape='M'+start+' -3.5'+edge+'L'+end+' 3.5V-3.5Z';
-      const body=paint(shape,grade(0,-3.5,0,3.5,
-        '#321509','#ae6a34','#7e381c','#502010','#261308'),'#1d0b05',1.1);
-      c.save();c.clip(body);
-      for(let i=0;i<35;i++) {
-        c.fillStyle=i%2?'#241207bd':'#da985958';
-        c.fillRect(start+rnd()*length,-3.5+7*rnd(),rnd()*24+2,.24+rnd()*.48);
-      }
-      grit(start,-3.5,length,7,100);c.restore();
-      if(broken) {
-        stroke('M'+start+' -3l10 1 -5 2 7 .2 -10 2.3','#d09b61',1);
-      } else {
-        const butt='M'+start+' -3.9h13v7.8h-13l-8 -4Z';
-        bronze(butt,grade(0,-4,0,4,'#edae58','#786639','#173f3a','#1d201c'),start-8,-4,21,8);
-        stroke('M'+(start+11)+' -3.5v7','#efc471',1.2);
-      }
+    // Flared wall of compressed earth around the insertion point. The
+    // cast shadow runs off to the right, away from the upright haft.
+    function anchor(kind) {
+      const shadow=kind==='ge'?'M0 0L15 2L18 0L16 3L23 4L16 5L15 8L14 5Z':
+        'M0 0L19 3L21 2L23 4L31 6L23 6L19 5L15 7L17 5Z';
+      smear(8,2,13,4,'#1b11099e');
+      paint(shadow,'#1c0f0a98');
+      smear(0,0,14,6,'#170c05d2');
+      dot(.4,.6,8.2,3.1,'#a1774d',-.07);
+      dot(0,-.4,7.6,2.9,'#412614',-.07);
+      dot(0,0,5.4,2.1,'#1f1008',-.07);
+      stroke('M-10 1L-7 -1L-5 -1L-2 -3M7 -.7L11 -2','#392112',.83);
+      grit(-11,-4.7,23,9,24);
     }
-    function wraps(x,count) {
-      const d=count*2.38;
-      c.fillStyle=grade(0,-4.2,0,4.2,'#9a7253','#553223','#231b14');
-      c.fillRect(x,-4.2,d,8.4);
-      for(let j=0;j<count;j++){
-        const sx=x+j*2.38;
-        stroke('M'+sx+' -4l1.8 8','#24120c',1.2);
-        stroke('M'+(sx+.9)+' -3.7l.7 3','#c5935f',.7);
-      }
-      stroke('M'+x+' -4.1v8.2M'+(x+d)+' -4.1v8.2','#ca9050',1.4);
+    function bury() {
+      mound(-4,1,3.25);mound(4,1.3,2.7);
+      dot(.1,1,2.55,.89,'#402616');
+      stroke('M-3 1L-.6 .7L2 1.8L4 1.1','#946a44',.95);
+      grit(-4,.8,9,2.4,18);
     }
-
-    // The fringed silk is folded against the ground beneath its binding.
-    function silk() {
-      const sash='M2 1Q-9 18 -23 13Q-32 10 -44 14L-35 9L-41 7Q-32 3 -24 5L-31 2L-18 4Q-8 3 -2 -4Z';
-      c.save();c.translate(1,1.6);paint(sash,'#210d07b3');c.restore();
-      paint(sash,grade(-34,6,-2,14,'#7e210f','#bd3d1b','#68190f','#cb4825','#661809'),'#40190d');
-      paint('M-2 1Q-9 19 -29 8Q-20 10 -16 7L-21 5Q-11 7 -2 1Z','#e6612d89');
-      stroke('M-4 1Q-14 16 -27 9L-36 12M-2 3Q-16 20 -33 14L-40 17','#541609',1.3);
-      stroke('M-3 1Q-14 11 -23 6M-9 5Q-21 18 -34 9M-32 13L-43 16','#ec793ea6',1);
-      for(let i=0;i<12;i++){
-        const dy=4+16*rnd();
-        stroke('M-3 1Q-13 '+dy+' -'+(22+22*rnd())+' '+dy,
-          ['#932619','#d4481c','#521409'][i%3],.6+rnd()*.65);
+    function haft(length) {
+      const pole='M-1.8 0V-'+length+'H1.8V0Z';
+      worn(pole,grade(-1.8,0,1.8,0,'#9c6230','#bc7840','#6d351c','#2c1a10'),-2,-length,4,length,25);
+      stroke('M-1.1 -5L-.9 -15M.7 -7L.85 -17','#421d0fc9',.53);
+      for(const y of [-9,-length+9]) {
+        const bind='M-2 '+y+'l4 -.6';
+        stroke(bind,'#302016',3.6);stroke(bind,'#9b6931',1.1);
+        stroke('M-1.95 '+(y-1.4)+'l3.9 -.55','#dbad64',.65);
       }
-      grit(-38,3,37,10,50);
+      dot(0,-1,1.6,2.2,'#2e150a91');
+    }
+    function silk(x,y,direction) {
+      c.save();
+      c.translate(x,y);c.scale(direction,1);
+      // A slim, frayed vermilion tuft tied beneath the socket.
+      const cloth='M0 0Q3 4 9 5L14 10L9 8L13 12L8 10L9 12L4 9Q1 7 0 2Z';
+      paint(cloth,grade(2,0,11,12,'#7c2511','#c04421','#9e2315','#52190e'),'#4f1a0e',.69);
+      stroke('M1 2Q6 8 9 7L12 9M1 3L5 8L8 10','#e67e3f',.7);
+      stroke('M2 5Q5 10 11 13M2 4Q5 5 10 5L14 9','#822310',.87);
+      c.restore();
+    }
+    // The small Ge retains the ancient outline: a bent, tapering yuan,
+    // a pierced tang and a short hu running down the side of the pole.
+    function ge() {
+      anchor('ge');
+      group([0,0],-.24,()=>{
+        haft(39);
+        silk(-1,-27,-1);
+        group([0,-35],0,()=>{
+          bronze('M-8 -3L0 -3V3L-8 2Z',grade(-4,-3,-4,3,'#d6a55c','#696935','#31534b'),-8,-3,8,6);
+          eye(-5,-.3,1.26);
+          const hook='M0 -4Q9 -2 23 -5Q18 -.5 10 1Q6 2 5 7L4 12H1L1 3Z';
+          bronze(hook,grade(5,-4,8,9,'#dfbd76','#6e753d','#345c4b','#986b30'),0,-5,23,17);
+          paint('M3 -3Q11 -2 22 -4.6L11 -1Z','#dfbf73');
+          stroke('M1 -3.7Q11 -2 22 -4.5Q18 -.2 11 1M10 1Q6 2 5 7L4 11','#ffe2a1',.9);
+          stroke('M2 -1L6 -2L8 0L5 2L3 1V-1M3 3V11','#c69b50',.8);
+          for(let i=0;i<3;i++) {
+            const y=4+i*2.7;
+            eye(3.4,y,.66);
+            stroke('M-2 '+(y-.7)+'L3.6 '+y,'#2e2415',1.65);
+            stroke('M-2 '+(y-1.1)+'L3.6 '+(y-.4),'#b48141',.62);
+          }
+          rivet(0,-1,1.3);
+        });
+      });
+      bury();
+    }
+    function mao() {
+      anchor('mao');
+      group([0,0],.29,()=>{
+        haft(30);
+        silk(-1,-30,-1);
+        group([0,-30],.23,()=>{c.scale(.58,.84);silk(.6,0,1);});
+        const blade='M-1.6 -30Q-5.6 -34 -3.4 -39L0 -49Q4 -40 4.1 -36Q4 -32 1.6 -30Z';
+        bronze(blade,grade(-4,0,4,0,'#e5c980','#9c9157','#457064','#23352b'),-4,-49,8,19);
+        stroke('M-2 -31Q-5 -34 -3 -39L0 -48L-.3 -30M1 -30Q4 -33 4 -36','#ead294',.97);
+        stroke('M-2.5 -31H2.5M-2.3 -29H2.3','#eab452',1.1);
+        stroke('M-1.8 -28V-25M1.7 -28V-24','#6b452b',.76);
+      });
+      bury();
     }
     function eye(x,y,r) {
-      dot(x+.3,y+.55,r+.45,r+.45,'#d6aa58');
-      dot(x,y,r,r,'#1f2117');dot(x-.2,y-.1,r*.52,r*.52,'#765129');
+      dot(x+.2,y+.38,r+.35,r+.35,'#d3a355');
+      dot(x,y,r,r,'#2d2417');dot(x-.13,y-.05,r*.47,r*.47,'#6b4924');
     }
-    // Ge: projecting yuan, pierced nei behind the haft and the downward hu.
-    // Keep the silhouette transverse; it is a hooking dagger-axe, not a sword.
-    function ge(broken=false) {
-      const length=broken?44:130;
-      group([0,0],-Math.PI/2,()=>{
-        shaft(-length,5,true);
-        wraps(-length*.56,5);
-        if(!broken) {wraps(-length+14,8);mound(-length+2,1,5);}
-        if(!broken) group([-16,0],.68,silk);
-        wraps(-25,5);
-      });
-      smear(8,4,34,14,'#190e03e6');smear(9,13,11,26,'#130f07ba');
-      const tang='M-16 -6L1 -7V6L-15 5L-17 2Z';
-      bronze(tang,grade(-5,-6,-4,6,'#d9a252','#80773d','#315749','#483215'),-17,-6,17,12);
-      stroke('M-16 -5L-1 -6M-14 4H-2','#edc879',1.1);
-      eye(-11,-.3,2.35);
-      const tip=broken?'L24 -7L22 -2L26 1L20 5':'Q24 -7 42 -12Q35 -3 23 2';
-      const blade='M-2 -8L9 -8'+tip+'Q15 7 12 14L11 23L9 26L3 27L3 7L-1 6Z';
-      bronze(blade,grade(6,-11,13,22,'#e3ae59','#77662f','#285145','#546039','#aa7537','#474226'),-2,-11,44,38);
-      if(!broken) {
-        // Hardened bevel and bright chips, with a muted green patina below the spine.
-        paint('M7 -7Q24 -7 41 -11L23 -5L12 -3Z',grade(8,-5,42,-11,'#b88843','#f7d480','#bc8d42'));
-        paint('M12 4Q30 -5 41 -11Q27 2 15 7L11 18Z','#c59a52b8');
-        stroke('M-1 -7L13 -7Q26 -7 41 -11M40 -10Q32 -1 22 2L18 4M16 5Q12 9 11 19',
-          '#ffe091',1.12);
-        stroke('M16 -2Q31 -5 38 -9','#a7c199',1.1);
-      } else {
-        stroke('M4 -7H22L20 -3L24 .7L19 4L14 7','#e0b465',1.3);
-      }
-      // Small paired animal masks and a squared spiral behind the cutting edge.
-      stroke('M6 -4H12L15 -1L12 2H8V0H11M8 4L11 6L15 3L16 0H19V-2L17 -3M6 5V-3',
-        '#efbd65',.94);
-      stroke('M3 8V26L9 25L11 21M5 6V21','#d8ac5d',1);
-      for(let i=0;i<3;i++)eye(8,10+i*5.5,1.25);
-      // Leather strips pass through the bronze and around the haft.
-      for(let i=0;i<3;i++){
-        const y=10+i*5.5;
-        stroke('M-4 '+(y-1)+'L7.8 '+y,'#25160c',2.7);
-        stroke('M-4 '+(y-1.6)+'L7.8 '+(y-.4),'#a6713b',.95);
-      }
-      paint('M-4 -9H3L4 8H-4Z',grade(-4,-4,4,-4,'#896840','#c3a15e','#23483a','#554327'),'#3f3118');
-      stroke('M-4 -8H3M-4 5H3M-4 2H3','#dfb25e',1);
-      rivet(.1,-3,1.65);
-      if(broken) {mound(-2,41,6);mound(17,5,5);}
-      grit(-5,-9,31,22,32);
-    }
-    function spear() {
-      // A socketed willow-leaf mao with a thick central spine and thin bevel.
-      shaft(-108,0,false);wraps(-87,8);wraps(-50,4);
-      group([-7,0],.02,silk);
-      group([-6,0],.24,()=>{c.scale(.87,-.78);silk();});
-      wraps(-18,5);
-      smear(15,2.6,36,12,'#150d04ec');
-      const leaf='M-5 -3L5 -4Q14 -11 24 -7L29 -5L28 -4L32 -4L47 0Q21 10 14 8Q7 7 5 4L-5 3Z';
-      bronze(leaf,grade(15,-8,18,8,'#efc56f','#59816a','#a58c47','#34594a','#172f2a'),-6,-8,53,16);
-      paint('M7 -3Q15 -11 25 -6L45 0Q29 -3 20 -3Q12 -6 7 -3Z',
-        grade(8,-6,39,0,'#c39752','#ddbf72','#bb9854'));
-      paint('M5 0L46 0L19 4L11 3Z','#274236');
-      stroke('M7 -4Q14 -10 24 -6L27 -5M31 -4L46 0Q24 9 15 8M13 8L7 5','#f3d38c',1.15);
-      stroke('M-2 -.4L44 0','#dcc17c',1.45);
-      stroke('M5 1L35 .4M5 -2L16 -3M8 3L13 5','#91a182',.93);
-      const socket='M-8 -4L4 -4L11 0L4 4L-8 4Z';
-      bronze(socket,grade(0,-4,0,4,'#dec177','#7c783e','#63532c','#2c3527'),-8,-4,16,8,35);
-      stroke('M-8 -4V4M-4 -4V4M2 -3L7 0L2 3','#ffe3a1',1.1);eye(0,0,1.2);
-      mound(-93,1,6);mound(-46,2,3.5);
-    }
+
     function arrow(length,broken) {
       smear(-1,1,length*.76,4,'#1e120cdd');
       const start=-length/2, tip=length/2;
@@ -233,50 +197,30 @@
       }
       mound(tip*(broken ? .91 : .5),1,3.5);
     }
-    function quiver() {
-      group([-3,6],-.54,()=>arrow(37,false));
-      group([1,-5],-.21,()=>arrow(39,true));
-      group([1,0],-.87,()=>arrow(35,false));
-      mound(4,0,5);
-    }
     c.save(); protectGrid(c,cols);
     c.lineJoin='round'; c.lineCap='round';
-    group(layout.ge,-.125,ge);
-    group(layout.mao,-.114,spear);
-    group(layout.broken,.32,()=>{c.scale(.85,.85);ge(true);});
-    // A shred of faded silk caught in the arrow shafts.
-    group(layout.arrows,-.24,()=>{
-      const rag='M-16 -5Q-9 -14 2 -8L18 -11L11 -6L19 -6L11 -2L16 0L7 1L2 6L-11 2Z';
-      smear(-1,1,20,10,'#211108cc');
-      worn(rag,grade(-8,-9,3,7,'#612218','#984027','#4b1c12'),-15,-10,30,14,52);
-      stroke('M-14 -5Q-8 -11 2 -7L12 -9M6 1L-9 0','#bc8559',.85);
-    });
-    group(layout.arrows,.11,()=>{ c.scale(1.19,1.19);quiver(); });
+    group(layout.ge,0,ge);
+    group(layout.mao,0,mao);
     for(const [i,p] of layout.scree.entries()) group(p,i%2?-.53:.49,()=>{
       smear(0,2,25,11,'#27190d9f');
       stroke('M-20 5Q-11 0 -5 3L3 -1L19 0M-8 10L4 6L14 8','#301c11a8',1.5);
       stroke('M-20 6Q-11 1 -5 4L3 0L19 1M-8 11L4 7L14 9','#dbb18a52',.85);
       mound(-6,2,5);mound(3,-1,3);grit(-19,-7,36,16,41);
-      if(i<2) group([1,-3],.21,()=>{c.scale(1.31,1.3);arrow(40,true);});
+      if(i<2) group([1,-3],.21,()=>arrow(32,true));
     });
-    if(cols===11) {
-      group([w/2-226,h/2+126],-.8,()=>arrow(45,false));
-      group([w/2+215,h/2-116],.9,()=>arrow(43,false));
-    }
     c.restore();
   };
 
-  // A single shallow mesh adds parallax to the bronze studs and loose stones.
-  // The blades and splinters stay flush with the dirt, below the playing pieces.
+  // A single shallow mesh embeds the foot of each weapon in a cluster of stones.
   window.decorateRelics = function decorateRelics(T,table,w,h) {
     const layout=placement(w,h);
     const positions=[], colors=[];
-    function stone(x,y,r,z,color,metal) {
-      const sides=metal?12:6;
+    function stone(x,y,r,z,color) {
+      const sides=6;
       function point(i,d,v) {
         const angle=i/sides*tau+.29;
-        const size=r*d*(metal?1:.96+.2*Math.sin(3.2*i));
-        return [x-w/2+size*Math.cos(angle),h/2-y+size*Math.sin(angle)*(metal?1:.77),v];
+        const size=r*d*(.96+.2*Math.sin(3.2*i));
+        return [x-w/2+size*Math.cos(angle),h/2-y+size*Math.sin(angle)*.77,v];
       }
       const ink=new T.Color(color);
       for(let i=0;i<sides;i++) {
@@ -287,12 +231,15 @@
         for(let n=0;n<9;n++) colors.push(ink.r,ink.g,ink.b);
       }
     }
-    const [x,y]=layout.ge;
-    stone(x-.32,y-3,1.6,.97,0xba9349,true);
+    for(const [x,y] of [layout.ge,layout.mao]) {
+      stone(x-4,y+.8,2.55,1.6,0x85694d);
+      stone(x+3.3,y+1.6,1.9,1.2,0xa08259);
+      stone(x+.1,y+2,1.6,.89,0x6e513a);
+    }
     for(const [sx,sy] of layout.scree) {
-      stone(sx-5,sy+4,3.5,1.9,0x746350,false);
-      stone(sx-7,sy+1,2,1.1,0x88694b,false);
-      stone(sx+3,sy,2.2,1.3,0x927455,false);
+      stone(sx-5,sy+4,3.5,1.9,0x746350);
+      stone(sx-7,sy+1,2,1.1,0x88694b);
+      stone(sx+3,sy,2.2,1.3,0x927455);
     }
     const geo=new T.BufferGeometry();
     geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));

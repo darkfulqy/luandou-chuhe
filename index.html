@@ -245,6 +245,11 @@ body.narrow #shaker{padding:6px 10px 0}
 #lobbyForm,#lobbyRoom{display:grid;gap:12px;margin-top:16px}
 #lobbyForm .go{font-size:22px}
 .roomNo{color:var(--ash)}.roomNo b{font:38px var(--disp);color:var(--gold-hi);letter-spacing:.16em;margin-left:14px}
+.clockOption{display:flex;align-items:center;gap:9px;padding:10px 12px;border:1px solid var(--seam);border-radius:9px;background:#120d09;cursor:pointer}
+.sheet .clockOption input{width:18px;height:18px;flex:none;margin:0;accent-color:var(--gold);cursor:pointer}
+.clockOption span{color:var(--paper);font-size:14px}
+.clockOption small{margin-left:auto;font-size:12px;color:#c3ab90}
+.clockOption:has(input:checked){border-color:var(--gold);background:#432610}
 #lobbyWho{margin:0;color:var(--gold)}
 .msg{margin:14px 0;min-height:1.5em;color:#d9b98f}
 .rule{border-top:1px solid var(--seam);padding-top:16px;color:#ad9576;letter-spacing:.1em}
@@ -316,7 +321,6 @@ body.narrow .plate{gap:5px}
 #model{width:100%;height:100%;position:absolute;inset:0;pointer-events:none}
 .boardWrap{background:radial-gradient(ellipse at 46% 34%,#352618,#0f0c09 76%);box-shadow:inset 0 0 26px #0008}
 #cv{position:relative}
-#standards{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;border-radius:12px}
 #bar{display:grid;gap:4px;padding:1px 0;font-size:12px}
 #bar button{border:1px solid #674c34;background:#2a1e14;border-radius:6px;color:#f5cf92;padding:4px 7px;cursor:pointer;white-space:nowrap}
 #bar button:hover{border-color:#e7bd81}
@@ -372,7 +376,7 @@ body.narrow .plate{gap:5px}
       </div>
       <dialog id="guideDialog" aria-labelledby="bookTitle">
         <div class="guideTop"><b id="bookTitle">山河与暗谋</b><button id="closeBook" class="btn strong">关闭</button></div>
-        <p>上下拖动调整俯角，滚轮缩放。每方可布置三道不同的暗谋，触发一次即消失。打开图鉴时仍会计时。</p>
+        <p>上下拖动调整俯角，滚轮缩放。每方可布置三道不同的暗谋，触发一次即消失。限时局中，打开图鉴不会暂停计时。</p>
         <div id="book"></div>
       </dialog>
 
@@ -380,7 +384,6 @@ body.narrow .plate{gap:5px}
       <div class="boardWrap">
         <canvas id="model" aria-hidden="true"></canvas>
         <canvas id="cv" aria-label="象棋棋盘"></canvas>
-        <canvas id="standards" aria-hidden="true"></canvas>
         <div id="hint"><span id="hintTxt"></span><button type="button" class="x" id="hintX">取消</button></div>
         <div id="over"><div class="ttl" id="overTtl"></div><div class="sub2" id="overSub"></div><button type="button" class="go" id="bAgain">再来一局</button></div>
       </div>
@@ -395,7 +398,7 @@ body.narrow .plate{gap:5px}
           <button id="historyClose" aria-label="关闭出牌记录" autofocus>×</button>
         </header>
         <div class="log" id="log" role="log" aria-live="polite"></div>
-        <div class="historyNote"><span id="historyTime"></span>查看记录时仍会计时</div>
+        <div class="historyNote"><span id="historyTime"></span><span id="historyRule">查看记录时仍会计时</span></div>
       </section>
     </aside>
   </main>
@@ -429,6 +432,10 @@ body.narrow .plate{gap:5px}
         </div>
         <div id="deckEntry"></div>
         <div id="lobbyForm" hidden>
+          <label class="clockOption" for="timedRoom">
+            <input id="timedRoom" type="checkbox">
+            <span>每回合 40 秒</span><small>到时自动换手</small>
+          </label>
           <button class="go" id="bCreate">开房间</button>
           <div class="row">
             <input id="roomCode" type="text" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4 位房间号" aria-label="房间号">
@@ -443,7 +450,7 @@ body.narrow .plate{gap:5px}
           <button class="btn" id="bLobbyClose">退出房间，返回大厅</button>
         </div>
         <p id="lobbyMsg" class="msg" role="status"></p>
-        <div class="rule">每回合 40 秒 · 烛尽自动换手</div>
+        <div class="rule" id="roomRules"></div>
       </div>
       <div class="community">
         <div class="tabs"><button id="peopleTab" class="selected">在线棋友 <span></span></button><button id="gamesTab">观战 <span></span></button></div>
@@ -1293,7 +1300,8 @@ function buildBoard() {
   const c=canvas.getContext('2d');
   c.scale(canvas.width/w, canvas.height/H);
   ChuheTerrain.paint(c,w,H,COLS);
-  window.paintRelics?.(c,w,H,COLS);
+  paintRelics(c,w,H,COLS);
+  c.save(); c.translate(w/2,H/2); FieldStandards.bases(c); c.restore();
   return canvas;
 }
 function riverLabels(c,width) {
@@ -1411,8 +1419,7 @@ function lens() {
   const flat = camera.flat || !stage, w = tableWidth();
   // Keep the camera over the centre file. Pitch only foreshortens the ranks.
   const tilt = flat ? 0 : camera.tilt, ct=Math.cos(tilt), st=Math.sin(tilt);
-  // Reserve a margin for the two long standards, even on the narrow board.
-  const scale = Math.min((W-5)/w, (H-(flat?86:104))/(H*ct)) * (flat?1:camera.zoom) * view.zoom;
+  const scale = Math.min((W-5)/w, (H-(flat?0:46))/(H*ct)) * (flat?1:camera.zoom) * view.zoom;
   return { w,yaw:0,tilt,scale,ct,st };
 }
 function project(x,y,z=0) {
@@ -1515,12 +1522,10 @@ function tokenFace(t) {
   }
   return canvas;
 }
-const drawStandards=window.createStandards($('#standards'));
 function drawBoard() {
   if(!S) return;
   initStage();
   const f=lens();
-  drawStandards(f,clock,opt.reduce,flip);
   let ps=all().sort((a,b)=>a.z-b.z);
   // 天翻地覆只转动棋阵，棋盘和镜头保持水平。转动时收拢棋阵，避免边角出界。
   if (view.rot) {
@@ -1531,12 +1536,14 @@ function drawBoard() {
       return {...p, x:W/2+fit*(co*dx-si*dy), y:H/2+fit*(si*dx+co*dy), scale:p.scale*fit};
     });
   }
+  const hills=S.terrain.filter(t=>t.kind==='rock').map(t=>({x:cx(t.c),y:cy(t.r)}));
   if(camera.flat) {
     g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);g.save();
     g.translate(W/2,H/2);g.scale(f.scale,f.scale);g.translate(-W/2,-H/2);
     g.drawImage(boardImg,(W-f.w)/2,0,f.w,H);
     g.save();g.translate(W/2,H/2);
-    paintRiver2D(g,f.w-96,clock,opt.reduce);riverLabels(g,f.w-96);g.restore();
+    paintRiver2D(g,f.w-96,clock,opt.reduce);riverLabels(g,f.w-96);
+    FieldStandards.flat(g,opt.reduce?0:clock,flip,ps,hills);g.restore();
     paintLand(g);drawMarks(g);
     for(const effect of fxs) if(effect.under && effect.t>=0) {g.save();effect.draw(g,effect.t);g.restore();}
     for(const p of ps) drawPiece(g,p);
@@ -1579,8 +1586,7 @@ function drawBoard() {
     m.translate(-W/2,-H/2);
     paintLand(m); drawMarks(m); drawSel(m);
   }
-  const hills=S.terrain.filter(t=>t.kind==='rock').map(t=>({x:cx(t.c),y:cy(t.r)}));
-  stage.render({...f,board:surface,labels:riverMarks,dirty,tokens,hills,faceFor:tokenFace,time:clock,reduced:opt.reduce});
+  stage.render({...f,flip,board:surface,labels:riverMarks,dirty,tokens,hills,faceFor:tokenFace,time:clock,reduced:opt.reduce});
 }
 
 let fxDirty = false;
@@ -3221,9 +3227,17 @@ async function aiTurn() {
 let deadline = 0;
 const candle = $('#turnClock');
 function stopClock() { deadline = 0; candle.hidden = true; }
-function setDeadline(value) { deadline = value; candle.hidden = false; }
+function setDeadline(value) {
+  deadline = value;
+  candle.hidden = !Number.isFinite(value);
+}
 function renderClock() {
   if (!S || !deadline || S.winner || lobbyEl.classList.contains('on')) { candle.hidden = true; return; }
+  if (!Number.isFinite(deadline)) {
+    candle.hidden=true;
+    if (drawer.open) $('#historyTime').textContent=NAME[S.turn];
+    return;
+  }
   candle.hidden = false;
   const left = Math.max(0, deadline - Date.now());
   const seconds = Math.ceil(left / 1000);
@@ -3315,7 +3329,8 @@ function netRecv(m) {
       break;
     }
     case 'hello':
-      net.conn = true; net.id = m.id; net.seat = m.seat;
+      net.conn = true; net.id = m.id; net.seat = m.seat; net.timed=!!m.timed;
+      if(net.room) $('#roomRules').textContent = m.timed ? '限时对局 · 每回合 40 秒' : '本房间不限时';
       if (m.needDeck && net.room && !net.watch) {
         const es=net.es;
         netSend({t:'deck',cards:net.loadout}).then(async result=>{
@@ -3342,7 +3357,7 @@ function netRecv(m) {
       if (!net.watch) maybeStart(m);
       break;
     case 'start': case 'resume': case 'sync': {
-      const es = net.es, deadline = Date.now() + m.remaining;
+      const es = net.es, deadline = m.remaining === null ? Infinity : Date.now() + m.remaining;
       enqueue(() => {
         if (net.es !== es || !net.room) return;
         const fresh = m.t !== 'sync';
@@ -3410,7 +3425,7 @@ function renderNetTag() {
   const el = $('#netTag');
   if (!net.room) { el.textContent = ''; return; }
   const other = net.peers[1 - net.seat];
-  const status = !net.conn ? '重连中' : net.watch ? '观战中' : other && !other.online ? '对手掉线' : '对战中';
+  const status = !net.conn ? '重连中' : net.watch ? '观战中' : other && !other.online ? '对手掉线' : deadline===Infinity ? '不限时' : '对战中';
   el.textContent = net.room + ' · ' + status + ' · ' + net.viewers + ' 人观战';
   el.classList.toggle('bad', !net.conn || (!!other && !other.online));
 }
@@ -3464,7 +3479,7 @@ function dismissInvite() {
 function receiveInvite(m) {
   if (net.room || net.mode !== 'idle') return;
   dismissInvite(); invitation = m;
-  $('#inviteText').textContent = m.name + ' 邀你到 ' + m.room + ' 房对战';
+  $('#inviteText').textContent = m.name + ' 邀你到 ' + m.room + ' 房对战 · ' + (m.timed ? '每回合 40 秒' : '不限时');
   $('#inviteBox').hidden = false; sfx.pop();
   inviteTimer = setTimeout(dismissInvite, 30000);
 }
@@ -3480,6 +3495,8 @@ function showLobby(msg, online = false) {
   $('#nick').disabled = inRoom;
   $('#mNet').classList.toggle('on', online);
   $('#gamesTab').hidden = inRoom;
+  $('#roomRules').textContent = inRoom ? (net.conn ? (net.timed?'限时对局 · 每回合 40 秒':'本房间不限时') : '正在同步房间规则…') :
+    !net.avail ? '单机每回合 40 秒 · 烛尽自动换手' : '单机每回合 40 秒 · 联机默认不限时';
   if (inRoom) {
     $('#roomNo').textContent = net.room;
     $('#roomLink').value = location.origin + location.pathname + '?room=' + net.room;
@@ -3497,6 +3514,7 @@ async function returnHome() {
   if (net.room) await netSend({ t:'leave' });
   resetRoom(); resetFx(); net.mode = 'idle'; cfg.mode = 'ai';
   S = null; $('#roomCode').value = '';
+  $('#timedRoom').checked = false;
   if (net.avail) history.replaceState(null, '', location.pathname);
   showLobby(); connect();
 }
@@ -3513,7 +3531,8 @@ $('#bCreate').onclick = async e => {
   const btn = e.currentTarget;
   btn.disabled = true; saveNick();
   try {
-    const r = await fetch('api/create', { method:'POST' }), j = await r.json();
+    const path=$('#timedRoom').checked ? 'api/create?timed=1' : 'api/create';
+    const r = await fetch(path, { method:'POST' }), j = await r.json();
     if (!j.room) throw Error();
     if (!net.room && net.mode === 'idle') netOpen(j.room);
   } catch { message('开房失败，请稍后重试。'); }
@@ -3670,7 +3689,9 @@ function clearHistory() {
 }
 $('#historyOpen').onclick = () => {
   drawer.append(historyPanel,preview);
-  $('#historyTime').textContent = S.winner ? '已结束' : NAME[S.turn]+' · '+$('#seconds').textContent;
+  const timed=Number.isFinite(deadline);
+  $('#historyRule').textContent=S.winner ? '棋局结束' : timed ? '查看记录时仍会计时' : '本局不限时';
+  $('#historyTime').textContent=S.winner ? '' : NAME[S.turn]+(timed ? ' · '+$('#seconds').textContent : '');
   drawer.showModal();
   $('#historyOpen').setAttribute('aria-expanded','true');
   logEl.scrollTop = logEl.scrollHeight;
@@ -3716,7 +3737,7 @@ plateMe.addEventListener('click', e => {
 });
 function showIntroDesc() {
   if (net.watch) {
-    descEl.innerHTML = '<b>观战席</b><div>红方在下，黑方在上。蜡烛燃尽自动换手。这里只显示双方手牌数量。</div>';
+    descEl.innerHTML = '<b>观战席</b><div>红方在下，黑方在上。' + (Number.isFinite(deadline)?'蜡烛燃尽自动换手。':'本局不限时。') + '这里只显示双方手牌数量。</div>';
     return;
   }
   descEl.innerHTML = '<b>怎么玩</b><div>点自己的棋子再点落点走棋，每回合走一步；吃掉对方将帅就赢。每回合气珠加一颗并回满、抽一张牌。手牌在底下，出牌靠拖：不用选目标的牌，拖出手牌松手就放；要选目标的牌，拖出去会变成瞄准箭头，指到目标上松手。拖回手牌就是取消。出牌不占走棋步数，忙完点"结束回合"。</div><div class="lore">将帅有天命护体，技能杀不死，只能走棋去吃。手牌最多 8 张，再抽就烧掉。' + (S.constructed[me] ? '自选牌组 '+S.constructed[me]+' 张，抽完不再补牌。' : '经典牌库共 49 种牌，76 张。') + '</div>';
