@@ -52,7 +52,7 @@ window.createBoard3D = function createBoard3D(canvas, T, width, height) {
   const surface = add(table,plane,new T.MeshBasicMaterial(),0,0,0);
   const water = window.createRiver(T,table);
   // Keep text, marks and selectable cells legible above even the highest crest.
-  const banks = add(table,plane,new T.MeshBasicMaterial({transparent:true,depthWrite:false}),0,0,3.65);
+  const banks = add(table,plane,new T.MeshBasicMaterial({transparent:true,depthWrite:false}),0,0,5.55);
   banks.renderOrder=-1;
   let ground, removeScenery;
   let nextTick=0, waterWidth=0, strip=0;
@@ -113,7 +113,7 @@ window.createBoard3D = function createBoard3D(canvas, T, width, height) {
     const { w, tilt, yaw, scale, board, dirty, tokens, hills, faceFor } = frame;
     pitch.rotation.x=-tilt; pitch.scale.setScalar(scale); table.rotation.z=-yaw;
     waterWidth=w-96;
-    strip=Math.ceil((32*Math.cos(tilt)+5)*scale)+2;
+    strip=Math.ceil((32*Math.cos(tilt)+6)*scale)+2;
     water.update({width:waterWidth,time:frame.time,reduce:frame.reduced});
     nextTick=frame.time+cadence;
     outside.length=0;
