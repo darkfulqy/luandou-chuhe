@@ -34,6 +34,18 @@ node server.js
 
 服务器仅在内存中保存房间和最新局面，重启后对局会丢失。游戏规则由浏览器执行，服务器只转发动作和同步状态，适合在可信网络中与朋友对战。
 
+## 提交改动与测试
+
+向 `main` 提交 PR 或更新 PR 时，[Game CI](https://github.com/darkfulqy/luandou-chuhe/actions/workflows/ci.yml) 会在 Chromium 中运行游戏测试。可在 PR 的 **Checks** 查看结果和报错。最新提交通过后，机器人会在 PR 下提醒维护者审阅。合并由维护者决定，合并后主分支会再跑一次测试。
+
+本地运行测试需要 Node.js 20 或以上版本，建议使用 Node.js 24。测试会自动启动临时服务器，请留出 37621 端口。
+
+```sh
+npm ci
+npx playwright install chromium
+npm test
+```
+
 ## 代码与许可
 
 - [index.html](index.html) 包含棋规、技能、电脑对手、Canvas 绘图和音效。搜索 `SKILLS` 可找到卡牌定义。

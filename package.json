@@ -5,9 +5,13 @@
   "description": "乱斗楚河：成语卡牌象棋，带联机房间",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --check server.js && playwright test"
   },
   "engines": {
     "node": ">=16"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.62.0"
   }
 }
