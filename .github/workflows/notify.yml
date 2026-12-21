@@ -1,0 +1,51 @@
+name: Notify maintainer
+
+on:
+  workflow_run:
+    workflows: [Game CI]
+    types: [completed]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  notify:
+    if: >-
+      github.repository == 'darkfulqy/luandou-chuhe' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.path == '.github/workflows/ci.yml' &&
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    concurrency: notify-${{ github.event.workflow_run.head_sha }}
+    steps:
+      # This job never checks out PR code or downloads untrusted artifacts.
+      - name: Mention the maintainer once per passing PR revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_REPO: ${{ github.event.workflow_run.head_repository.id }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY"
+          # Fork runs can have an empty workflow_run.pull_requests array.
+          pr=$(gh api --paginate "$api/pulls?state=open&base=main&per_page=100" |
+            jq -r '.[] | select(.head.sha == env.HEAD_SHA and
+              (.head.repo.id | tostring) == env.HEAD_REPO and
+              .head.ref == env.HEAD_BRANCH) | .number')
+          [[ "$pr" =~ ^[0-9]+$ ]] || exit 0
+
+          marker="<!-- game-ci:$HEAD_SHA -->"
+          comments="$api/issues/$pr/comments"
+          already=$(gh api --paginate "$comments?per_page=100" |
+            jq -sr --arg tag "$marker" 'any(.[][]; .user.login == "github-actions[bot]" and (.body | contains($tag)))')
+          [[ "$already" == false ]] || exit 0
+
+          # Skip a superseded or closed PR even if it changed during this job.
+          current=$(gh api "$api/pulls/$pr" --jq 'select(.state == "open" and .base.ref == "main") | .head.sha')
+          [[ "$current" == "$HEAD_SHA" ]] || exit 0
+          body="@darkfulqy ✅ 提交 \`${HEAD_SHA:0:7}\` 的游戏测试已通过，可以审阅并决定是否合并。[查看测试记录]($RUN_URL)"
+          gh api -X POST "$comments" -f body="$body"$'\n\n'"$marker" --silent
