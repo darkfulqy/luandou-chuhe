@@ -71,7 +71,7 @@ test('7、9、11 路切换不丢子，山地阻断车炮，体型、泥潭与泉
     await q.SK.csjl.run('r',[{r:5,c:2}]);
     const cannonBlocked=!q.movesOf(q.B[7][2]).some(([r,c])=>r<=5&&c===2);
     const pawn=q.B[6][5];
-    await q.SK.tdld.run('r',[{r:6,c:5}]);
+    await q.SK.tdld.run('r',[{r:6,c:5},{r:5,c:6}]);
     const diagonal=q.movesOf(pawn).some(([r,c])=>r===5&&c===6);
     await q.SK.xqll.run('r',[{r:6,c:5}]);
     const horse=q.movesOf(pawn).some(([r,c])=>r===4&&c===6);
@@ -159,6 +159,12 @@ test('暗谋对玩家和观众保密，刷新后本人仍能查看',async({page,
   }
   for(const m of messages) {
     if(m.t==='act') {expect(m.act.picks).toBeUndefined();expect(m.act.mask).toBe(true);}
+    if(m.info?.kind==='cast') expect(m.info.cardId).toBe('mask');
+    if(m.t==='resume' && m.n===1) {
+      expect(m.history).toHaveLength(1);
+      expect(m.history[0].cardId).toBe('mask');
+      expect(m.history[0]).not.toHaveProperty('picks');
+    }
     if(m.state){
       expect(m.plans.r.every(x=>Object.keys(x).length===0)).toBeTruthy();
       expect(m.state.hand.r.every(x=>!x || !Strategy.isPlan(x.id))).toBeTruthy();

@@ -83,6 +83,7 @@ function publicState(s) {
 // creates the basic deck, but never picks or receives the opponent's plan faces.
 function dealPlans(room, state, fresh) {
   if (fresh) {
+    room.history = [];
     room.plans = Strategy.blank();
     room.faces = new Map();
     room.pool = Strategy.blank();
@@ -113,7 +114,12 @@ function snapshot(room, p, t, info) {
     if (!own && !p.watch) state.hand[side] = state.hand[side].map(card =>
       Strategy.isPlan(card.id) ? { uid:card.uid, id:'mask' } : card);
   }
-  push(p, { t, state, plans, gid: state.gid, n: state.n, remaining: Math.max(0, room.deadline - Date.now()), info });
+  // Preserve the owner's own face on reconnect. Never send placement coordinates in history.
+  const history = t === 'resume' ? room.history.map(entry => {
+    const own = !p.watch && room.players[state.players[entry.side].seat] === p;
+    return !own && Strategy.isPlan(entry.cardId) ? { ...entry, cardId:'mask' } : entry;
+  }) : undefined;
+  push(p, { t, state, plans, history, gid: state.gid, n: state.n, remaining: Math.max(0, room.deadline - Date.now()), info });
 }
 function publish(room, t, info) {
   for (const p of [...room.players, ...room.viewers]) snapshot(room, p, t, info);
@@ -123,10 +129,20 @@ function begin(room, act, expired = false) {
   const s = room.state;
   const side = s.turn;
   const onBoard = (r,c) => Number.isInteger(r) && Number.isInteger(c) && r >= 0 && r < 10 && c >= 0 && c < s.cols;
-  if (act.k === 'move' && (!onBoard(act.fr, act.fc) || !onBoard(act.r, act.c))) return 'bad';
+  if (act.k === 'move') {
+    if (!onBoard(act.fr,act.fc) || !onBoard(act.r,act.c)) return 'bad';
+    const piece = s.pieces.find(q => q[2] === act.fr && q[3] === act.fc);
+    if (!piece || piece[0] !== side) return 'bad';
+    if (piece[10] === 1) {
+      const distance = Math.max(Math.abs(act.fr-act.r), Math.abs(act.fc-act.c));
+      if (distance !== 1 || Strategy.footprint(piece,act.r,act.c).some(([r,c]) => !onBoard(r,c))) return 'bad';
+    }
+  }
   const card = act.k === 'cast' && s.hand[side].find(c => c.uid === act.uid);
   if (act.k === 'cast' && (!card || act.side !== side)) return 'bad';
-  const trigger = Strategy.reaction(s, room.plans, act, costly.has(card?.id) ? 4 : 0);
+  const cost = card?.id === 'tdld' ? 5 : costly.has(card?.id) ? 4 : 0;
+  if (card?.id === 'tdld' && ((s.mana?.[side] ?? 0) < cost || s.silence?.[side])) return 'bad';
+  const trigger = Strategy.reaction(s, room.plans, act, cost);
   let placed = null;
   if (card && Strategy.isPlan(card.id)) {
     if (s.mana[side] < 2 || s.silence[side] || room.plans[side].length >= 3 ||
@@ -134,7 +150,7 @@ function begin(room, act, expired = false) {
     placed = { id:card.id };
     if (card.id === 'szdt') {
       const { r, c } = act.picks?.[0] || {};
-      if (!onBoard(r,c) || s.pieces.some(q => q[2] === r && q[3] === c) ||
+      if (!onBoard(r,c) || Strategy.pieceAt(s,r,c) ||
           s.terrain.some(x => x.r === r && x.c === c && x.kind === 'rock')) return 'bad';
       Object.assign(placed, { r, c });
     }
@@ -154,12 +170,25 @@ function arm(room) {
   clearTimeout(room.timer);
   if (!room.state.winner) room.timer = setTimeout(() => expire(room), Math.max(0, room.deadline - Date.now()));
 }
+function validPlacement(pieces, cols) {
+  const occupied = new Set();
+  for (const q of pieces) {
+    if (!Array.isArray(q) || !Number.isInteger(q[2]) || !Number.isInteger(q[3])) return false;
+    if (q[10] === 1 && (![1,-1].includes(q[12] ?? 1) || ![1,-1].includes(q[13] ?? 1))) return false;
+    for (const [r,c] of Strategy.footprint(q)) {
+      const cell = r * cols + c;
+      if (r < 0 || r >= 10 || c < 0 || c >= cols || occupied.has(cell)) return false;
+      occupied.add(cell);
+    }
+  }
+  return true;
+}
 function validState(s) {
   return s && typeof s.gid === 'string' && ['r','b'].includes(s.turn) && Array.isArray(s.pieces) &&
     [7,9,11].includes(s.cols) && Array.isArray(s.terrain) && s.terrain.length <= 110 &&
     s.terrain.every(x => x && ['rock','mud','spring'].includes(x.kind) &&
       Number.isInteger(x.r) && Number.isInteger(x.c) && x.r >= 0 && x.r < 10 && x.c >= 0 && x.c < s.cols) &&
-    s.pieces.every(q => Array.isArray(q) && q[2] >= 0 && q[2] < 10 && q[3] >= 0 && q[3] < s.cols) && ['r','b'].every(side => Array.isArray(s.hand?.[side]) &&
+    validPlacement(s.pieces,s.cols) && ['r','b'].every(side => Array.isArray(s.hand?.[side]) &&
       s.hand[side].every(c => c && typeof c.uid === 'string' && typeof c.id === 'string') &&
       Array.isArray(s.deck?.[side]) && s.hand[side].length <= 8 && s.deck[side].length <= 100 &&
       [0,1].includes(s.players?.[side]?.seat)) && s.players.r.seat !== s.players.b.seat;
@@ -257,7 +286,23 @@ function command(p, m) {
       r.state = m.state;
       if (end) r.deadline = Date.now() + TURN;
       arm(r);
-      publish(r, 'sync', { side: s.turn, kind: pending.act.k, expired: pending.expired, revealed:pending.act.trigger?.id });
+      const { act } = pending;
+      const cardId = act.k === 'cast' ? s.hand[s.turn].find(c => c.uid === act.uid)?.id : null;
+      const revealed = act.trigger?.id;
+      if (cardId || revealed) {
+        r.history.push({ side:s.turn, n:m.n, cardId, revealed });
+        if (r.history.length > 80) r.history.shift();
+      }
+      const info = { side:s.turn, kind:act.k, expired:pending.expired, revealed,
+        cardId:Strategy.isPlan(cardId) ? 'mask' : cardId };
+      if (act.k === 'move' && act.trigger?.id !== 'jctq') {
+        const [row, col] = act.trigger?.stop || [act.r, act.c];
+        const moved = m.state.pieces.find(q => q[0] === s.turn && q[2] === row && q[3] === col);
+        if (moved && (row !== act.fr || col !== act.fc)) {
+          info.motion = { from:[act.fr,act.fc], to:[row,col], capture:m.state.pieces.length < s.pieces.length };
+        }
+      }
+      publish(r, 'sync', info);
       if (r.state.winner) roster();
       break;
     }
@@ -280,7 +325,7 @@ function recv(req, res, u) {
 const server = http.createServer((req, res) => {
   let u; try { u = new URL(req.url, 'http://x'); } catch (e) { res.writeHead(400); return res.end(); }
   const p = u.pathname;
-  if (req.method === 'GET' && ['/rules.js','/board3d.js','/vendor/three.min.js','/vendor/three.LICENSE'].includes(p)) {
+  if (req.method === 'GET' && ['/rules.js','/board3d.js','/terrain.js','/river.js','/impact.js','/vendor/three.min.js','/vendor/three.LICENSE'].includes(p)) {
     return fs.readFile(path.join(__dirname, p.slice(1)), (err, data) => {
       res.writeHead(err ? 404 : 200, { 'Content-Type': p.endsWith('.js') ? 'text/javascript; charset=utf-8' : 'text/plain', 'Cache-Control':'no-cache' });
       res.end(err ? 'not found' : data);

@@ -1,10 +1,10 @@
-// The tabletop is the XY plane. A right-handed +Z axis points out of the wood.
+// The tabletop is the XY plane. A right-handed +Z axis points out of the ground.
 // Board coordinates stay in logical pixels, so the same projection works for touch and mouse.
 window.createBoard3D = function createBoard3D(canvas, T, width, height) {
   if (!T) return null;
-  const gl = canvas.getContext('webgl2', { alpha:true, antialias:true });
+  const gl = canvas.getContext('webgl2', { alpha:true, antialias:true, preserveDrawingBuffer:true });
   if (!gl) return null;
-  const renderer = new T.WebGLRenderer({ canvas, context:gl, alpha:true, antialias:true });
+  const renderer = new T.WebGLRenderer({ canvas, context:gl, alpha:true, antialias:true, preserveDrawingBuffer:true });
   renderer.setPixelRatio(Math.min(2, Math.max(1.35, window.devicePixelRatio || 1)));
   renderer.setSize(width, height, false);
   const scene = new T.Scene();
@@ -50,7 +50,23 @@ window.createBoard3D = function createBoard3D(canvas, T, width, height) {
   ];
   const plane = shape('plane',()=>new T.PlaneGeometry());
   const surface = add(table,plane,new T.MeshBasicMaterial(),0,0,0);
-  let ground;
+  const water = window.createRiver(T,table);
+  // Keep text, marks and selectable cells legible above even the highest crest.
+  const banks = add(table,plane,new T.MeshBasicMaterial({transparent:true,depthWrite:false}),0,0,3.65);
+  banks.renderOrder=-1;
+  let ground, removeScenery;
+  let nextTick=0, waterWidth=0, strip=0;
+  function tick(time, reduced) {
+    if (reduced || !ground || time<nextTick) return;
+    nextTick=time+1/25;
+    water.update({width:waterWidth,time});
+    // Repaint only the river band when nothing else on the board changed.
+    renderer.setScissor(0,height/2-strip,width,strip*2);
+    renderer.setScissorTest(true);
+    renderer.render(scene,camera);
+    renderer.setScissorTest(false);
+  }
+
   const shadowCanvas=document.createElement('canvas');
   shadowCanvas.width=shadowCanvas.height=96;
   const ctx=shadowCanvas.getContext('2d'), shade=ctx.createRadialGradient(48,48,16,48,48,48);
@@ -89,12 +105,26 @@ window.createBoard3D = function createBoard3D(canvas, T, width, height) {
   function render(frame) {
     const { w, tilt, yaw, scale, board, dirty, tokens, hills, faceFor } = frame;
     pitch.rotation.x=-tilt; pitch.scale.setScalar(scale); table.rotation.z=-yaw;
+    waterWidth=w-96;
+    strip=Math.ceil((32*Math.cos(tilt)+5)*scale)+2;
+    water.update({width:waterWidth,time:frame.time,reduce:frame.reduced});
+    nextTick=frame.time+1/25;
+    banks.position.y=-banks.position.z*Math.tan(tilt);
     if (board !== ground) {
+      removeScenery?.();
+      removeScenery=window.ChuheTerrain.decorate(T,table,w,height);
+      banks.material.map?.dispose();
+      banks.material.map=texture(frame.labels);
+      banks.material.needsUpdate=true;
+      banks.scale.set(waterWidth+4,60,1);
       surface.material.map?.dispose();
       surface.material.map=texture(board); surface.material.needsUpdate=true;
       surface.scale.set(w,height,1); ground=board;
       edges.forEach((edge,i)=>{ edge.scale.x=w-[10,7,4,0,0][i]; });
-    } else if (dirty) surface.material.map.needsUpdate=true;
+    } else if (dirty) {
+      surface.material.map.needsUpdate=true;
+      banks.material.map.needsUpdate=true;
+    }
     for (let i=0;i<Math.max(tokens.length,pieces.length);i++) {
       const slot=pieces[i] ||= newPiece();
       const p=tokens[i];
@@ -124,5 +154,5 @@ window.createBoard3D = function createBoard3D(canvas, T, width, height) {
     for (const face of faces.values()) { face.map.dispose();face.dispose(); }
     faces.clear();
   }
-  return { render, clearFaces };
+  return { render, clearFaces, tick, impulse:water.impulse };
 };
