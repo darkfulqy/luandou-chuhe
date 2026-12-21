@@ -51,13 +51,14 @@ window.createBoard3D = function createBoard3D(canvas, T, width, height) {
   const plane = shape('plane',()=>new T.PlaneGeometry());
   const surface = add(table,plane,new T.MeshBasicMaterial(),0,0,0);
   const water = window.createRiver(T,table);
+  const standards = window.FieldStandards.create(T,table);
   // Keep text, marks and selectable cells legible above even the highest crest.
   const banks = add(table,plane,new T.MeshBasicMaterial({transparent:true,depthWrite:false}),0,0,5.55);
   banks.renderOrder=-1;
-  let ground, removeScenery;
+  let ground, removeScenery, removeRelics;
   let nextTick=0, waterWidth=0, strip=0;
   // Keeping the frame buffer allows a scissored refresh of just the waves.
-  // Skip all pieces outside the band rather than submitting their meshes every tick.
+  // Skip all pieces away from the animated strip rather than submitting their meshes every tick.
   let cadence=1/25;
   const outside=[];
   function tick(time, reduced) {
@@ -66,6 +67,7 @@ window.createBoard3D = function createBoard3D(canvas, T, width, height) {
     cadence=late>.048 ? Math.min(.16,cadence+.025) : Math.max(.04,cadence-.003);
     nextTick=time+cadence;
     water.update({width:waterWidth,time});
+    standards(time);
     for(const obj of outside) obj.visible=false;
     renderer.setScissor(0,height/2-strip,width,strip*2);
     renderer.setScissorTest(true);
@@ -113,14 +115,16 @@ window.createBoard3D = function createBoard3D(canvas, T, width, height) {
     const { w, tilt, yaw, scale, board, dirty, tokens, hills, faceFor } = frame;
     pitch.rotation.x=-tilt; pitch.scale.setScalar(scale); table.rotation.z=-yaw;
     waterWidth=w-96;
-    strip=Math.ceil((32*Math.cos(tilt)+6)*scale)+2;
+    strip=Math.ceil((78*Math.cos(tilt)+44*Math.sin(tilt)+5)*scale)+2;
     water.update({width:waterWidth,time:frame.time,reduce:frame.reduced});
+    standards(frame.reduced ? 0 : frame.time,frame);
     nextTick=frame.time+cadence;
     outside.length=0;
     banks.position.y=-banks.position.z*Math.tan(tilt);
     if (board !== ground) {
-      removeScenery?.();
+      removeScenery?.(); removeRelics?.();
       removeScenery=window.ChuheTerrain.decorate(T,table,w,height);
+      removeRelics=window.decorateRelics?.(T,table,w,height);
       banks.material.map?.dispose();
       banks.material.map=texture(frame.labels);
       banks.material.needsUpdate=true;

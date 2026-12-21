@@ -4,6 +4,7 @@
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
 const { randomBytes, randomInt } = require('crypto');
 const Strategy = require('./rules');
+const DeckRules = require('./deck-rules');
 const PORT = Number(process.env.PORT) || 3000;
 const INDEX = path.join(__dirname, 'index.html');
 const TURN = 40000, GRACE = 120000, MAX_BODY = 256 * 1024;
@@ -20,12 +21,12 @@ function push(p, data) {
 function all(room, data) {
   for (const p of [...room.players, ...room.viewers]) push(p, data);
 }
-function createRoom() {
+function createRoom(timed=false) {
   if (rooms.size >= 300) return null;
   for (let i = 0; i < 80; i++) {
     const code = String(randomInt(1000, 10000));
     if (rooms.has(code)) continue;
-    const room = { code, players: [], viewers: new Set(), state: null, expires: Date.now() + GRACE };
+    const room = { code, timed, players: [], viewers: new Set(), state: null, expires: Date.now() + GRACE };
     rooms.set(code, room);
     return code;
   }
@@ -45,7 +46,7 @@ function roster() {
   }, 70);
 }
 function peers(room) {
-  const list = room.players.map(p => ({ name: p.name, online: !!p.res }));
+  const list = room.players.map(p => ({ name: p.name, online: !!p.res, ready: !p.needDeck }));
   const msg = { t: 'peers', list, hasState: !!room.state, viewers: room.viewers.size };
   room.players.forEach((p, seat) => push(p, { ...msg, seat }));
   for (const p of room.viewers) push(p, { ...msg, seat: -1 });
@@ -87,6 +88,14 @@ function dealPlans(room, state, fresh) {
     room.plans = Strategy.blank();
     room.faces = new Map();
     room.pool = Strategy.blank();
+    state.constructed={ r:0, b:0 };
+    for(const side of ['r','b']) {
+      const cards=room.players[state.players[side].seat].loadout;
+      if (!cards) continue;
+      // Select by seat rather than colour so rematches keep each player's own deck.
+      DeckRules.deal(state,side,cards,randomInt);
+      room.pool[side]=cards.filter(Strategy.isPlan);
+    }
   }
   const live = new Set();
   for (const side of ['r','b']) {
@@ -95,7 +104,8 @@ function dealPlans(room, state, fresh) {
     for (const card of state.hand[side]) {
       if (card.id !== 'mask' && !Strategy.isPlan(card.id)) continue;
       if (!room.faces.has(card.uid)) {
-        if (!pool.length) pool.push(...Strategy.ids, ...Strategy.ids);
+        if (!pool.length && !state.constructed?.[side]) pool.push(...Strategy.ids, ...Strategy.ids);
+        if (!pool.length) {card.id='mask'; continue;}
         room.faces.set(card.uid, pool.splice(randomInt(pool.length), 1)[0]);
       }
       card.id = room.faces.get(card.uid);
@@ -119,7 +129,7 @@ function snapshot(room, p, t, info) {
     const own = !p.watch && room.players[state.players[entry.side].seat] === p;
     return !own && Strategy.isPlan(entry.cardId) ? { ...entry, cardId:'mask' } : entry;
   }) : undefined;
-  push(p, { t, state, plans, history, gid: state.gid, n: state.n, remaining: Math.max(0, room.deadline - Date.now()), info });
+  push(p, { t, state, plans, history, gid: state.gid, n: state.n, remaining: room.timed ? Math.max(0, room.deadline - Date.now()) : null, info });
 }
 function publish(room, t, info) {
   for (const p of [...room.players, ...room.viewers]) snapshot(room, p, t, info);
@@ -162,13 +172,13 @@ function begin(room, act, expired = false) {
   for (const p of room.players) push(p, room.pending);
 }
 function expire(room) {
-  if (!room.state || room.state.winner || room.pending) return;
+  if (!room.timed || !room.state || room.state.winner || room.pending) return;
   if (Date.now() < room.deadline) return arm(room);
   begin(room, { k: 'end', seed: randomInt(1, 2147483647) }, true);
 }
 function arm(room) {
   clearTimeout(room.timer);
-  if (!room.state.winner) room.timer = setTimeout(() => expire(room), Math.max(0, room.deadline - Date.now()));
+  if (room.timed && !room.state.winner) room.timer = setTimeout(() => expire(room), Math.max(0, room.deadline - Date.now()));
 }
 function validPlacement(pieces, cols) {
   const occupied = new Set();
@@ -216,9 +226,13 @@ function events(req, res, u) {
   Object.assign(p, { room, watch, res, name: clean(u.searchParams.get('name')) || '棋友' + p.id.slice(0, 3),
     mode: u.searchParams.get('mode') === 'ai' ? 'ai' : 'idle' });
   online.set(pid, p);
+  if (room && !watch && !seat) {
+    p.needDeck = u.searchParams.get('constructed') === '1';
+    p.loadout = null;
+  }
   if (watch) room.viewers.add(p);
   else if (room && !seat) room.players.push(p);
-  push(p, { t: 'hello', id: p.id, seat: room ? room.players.indexOf(p) : -1 });
+  push(p, { t: 'hello', id: p.id, timed:!!room?.timed, needDeck:!!p.needDeck, seat: room ? room.players.indexOf(p) : -1 });
   if (room) {
     peers(room);
     if (room.state) snapshot(room, p, 'resume');
@@ -251,27 +265,33 @@ function command(p, m) {
   const other = r.players.find(q => q !== p);
   const s = r.state;
   switch (m.t) {
+    case 'deck':
+      if (!p.needDeck || s || !DeckRules.valid(m.cards)) return 'deck';
+      p.loadout=m.cards.slice();
+      p.needDeck=false;
+      peers(r);
+      break;
     case 'invite': {
       const target = [...online.values()].find(q => q.id === m.to);
       if (!target || target.room || target.mode !== 'idle' || other || s) return 'busy';
       if (Date.now() - (p.invited || 0) < 1500) return 'slow';
       p.invited = Date.now();
-      push(target, { t: 'invite', name: p.name, room: r.code });
+      push(target, { t: 'invite', name: p.name, room: r.code, timed:r.timed });
       break;
     }
     case 'start':
-      if (!other?.res || !validState(m.state) || m.state.n !== 0 || m.state.turn !== 'r' ||
+      if (!other?.res || p.needDeck || other.needDeck || !validState(m.state) || m.state.n !== 0 || m.state.turn !== 'r' ||
           (!s && r.players[0] !== p) || (s && m.rematch !== s.gid)) return 'busy';
       dealPlans(r, m.state, true);
       r.state = m.state;
       r.pending = null;
-      r.deadline = Date.now() + TURN;
+      r.deadline = r.timed ? Date.now() + TURN : null;
       arm(r); publish(r, 'start'); roster();
       break;
     case 'act':
       if (!s || s.winner || r.pending || s.gid !== m.gid || m.n !== s.n + 1 ||
           r.players[s.players[s.turn].seat] !== p || !['move','cast','end'].includes(m.act?.k)) return 'stale';
-      if (Date.now() >= r.deadline) { expire(r); return 'late'; }
+      if (r.timed && Date.now() >= r.deadline) { expire(r); return 'late'; }
       return begin(r, m.act);
     case 'sync': {
       const pending = r.pending;
@@ -279,12 +299,13 @@ function command(p, m) {
           m.state.n !== m.n || m.state.gid !== s.gid) return;
       const end = pending.act.k === 'end';
       if ((m.state.turn !== s.turn) !== end) return 'bad';
+      m.state.constructed=s.constructed;
       Strategy.change(r.plans, s.turn, pending.act.trigger, r.placed);
       Strategy.resize(r.plans, s.cols, m.state.cols);
       dealPlans(r, m.state, false);
       r.placed = null; r.pending = null;
       r.state = m.state;
-      if (end) r.deadline = Date.now() + TURN;
+      if (end) r.deadline = r.timed ? Date.now() + TURN : null;
       arm(r);
       const { act } = pending;
       const cardId = act.k === 'cast' ? s.hand[s.turn].find(c => c.uid === act.uid)?.id : null;
@@ -325,9 +346,9 @@ function recv(req, res, u) {
 const server = http.createServer((req, res) => {
   let u; try { u = new URL(req.url, 'http://x'); } catch (e) { res.writeHead(400); return res.end(); }
   const p = u.pathname;
-  if (req.method === 'GET' && ['/rules.js','/board3d.js','/terrain.js','/river.js','/impact.js','/vendor/three.min.js','/vendor/three.LICENSE'].includes(p)) {
+  if (req.method === 'GET' && ['/rules.js','/deck-rules.js','/builder.js','/builder.css','/relics.js','/standards.js','/board3d.js','/terrain.js','/river.js','/impact.js','/vendor/three.min.js','/vendor/three.LICENSE'].includes(p)) {
     return fs.readFile(path.join(__dirname, p.slice(1)), (err, data) => {
-      res.writeHead(err ? 404 : 200, { 'Content-Type': p.endsWith('.js') ? 'text/javascript; charset=utf-8' : 'text/plain', 'Cache-Control':'no-cache' });
+      res.writeHead(err ? 404 : 200, { 'Content-Type': p.endsWith('.js') ? 'text/javascript; charset=utf-8' : p.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/plain', 'Cache-Control':'no-cache' });
       res.end(err ? 'not found' : data);
     });
   }
@@ -341,7 +362,7 @@ const server = http.createServer((req, res) => {
   }
   if (req.method === 'GET' && p === '/api/ping') return json(res, 200, { luandou: 1 });
   if (req.method === 'POST' && p === '/api/create') {
-    const room = createRoom();
+    const room = createRoom(u.searchParams.get('timed')==='1');
     return room ? json(res, 200, { room }) : json(res, 503, { err: 'busy' });
   }
   if (req.method === 'GET' && p === '/api/events') return events(req, res, u);

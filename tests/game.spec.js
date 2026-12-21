@@ -62,6 +62,7 @@ test('快速进房只开一局，走棋后刷新可恢复同一局面', async ({
   // Simulate the first second even on a slow CI runner. Leave timers and SSE live.
   await host.evaluate(() => { performance.now = () => 500; });
   await host.locator('#mNet').click();
+  await expect(host.locator('#timedRoom')).not.toBeChecked();
   await host.locator('#bCreate').click();
   await host.waitForFunction(() => window.__qi.net.seat === 0);
   await guest.goto(await host.locator('#roomLink').inputValue());
@@ -78,9 +79,13 @@ test('快速进房只开一局，走棋后刷新可恢复同一局面', async ({
   for (const player of [host, guest]) {
     await expect(player.locator('#lobby')).toBeHidden();
     await player.waitForFunction(() => window.__qi.net.started);
+    await expect(player.locator('#turnClock')).toBeHidden();
   }
   await host.evaluate(() => { delete performance.now; });
   const initial = await snapshot(host);
+  // Simulate a delayed move after a full minute. An untimed room must stay playable.
+  await host.evaluate(()=>{ const now=Date.now.bind(Date); Date.now=()=>now()+60000; });
+  await expect(host.locator('#netTag')).toContainText('不限时');
   expect(await snapshot(guest)).toEqual(initial);
   expect(starts).toEqual([initial.gid]);
 
@@ -108,9 +113,11 @@ test('大厅邀请应战、只读观战与真实 40 秒超时换手', async ({ p
     await p.locator('#nick').blur();
   }
   await host.click('#mNet');
+  await host.check('#timedRoom');
   await host.click('#bCreate');
   await host.locator('#people .hallItem').filter({ hasText: '小黑' }).getByText('邀请对战').click();
   await expect(guest.locator('#inviteText')).toContainText('小红');
+  await expect(guest.locator('#inviteText')).toContainText('40 秒');
   await guest.click('#accept');
   await expect(host.locator('#lobby')).toBeHidden();
   const start = Date.now();
