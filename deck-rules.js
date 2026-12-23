@@ -3,11 +3,15 @@
   'use strict';
   const MAX = 40;
   const ordinary = new Set((
-    'szdt dntq jctq ccjj yydl gagh kjtt sdcc csjl nzsx kmfc tdld xqll ' +
+    'szdt nzsx dntq jctq ccjj yydl gagh csjl kmfc tdld xqll ' +
     'wjqf hsly tsyd ltwj hsqj srpz zlwm psdh dhls dgxx hdwl fdcx blcx smcg ygzq hldj ' +
     'adcc ldtj yfdg btxd hpjs mheg gzyz hbcj yjxr jzey wzsy pzyy ssqy tlhz dsxp'
   ).split(' '));
   const legendary = new Set(['cmjb','tfdf','pfcz','jtcl','qmlw']);
+  // Cards that widen or narrow the board. Nobody picks these: each game has
+  // exactly one of each, in opposite decks.
+  const fields = ['kjtt','sdcc'];
+  const isField = id => fields.includes(id);
   function limit(id) {
     return legendary.has(id) ? 1 : ordinary.has(id) ? 2 : 0;
   }
@@ -38,7 +42,16 @@
     state.deck[side]=deck;
     state.constructed[side]=ids.length;
   }
-  const api=Object.freeze({MAX, limit, valid, deal});
+  // Call once per game, after both opening hands are dealt, so neither card is in them.
+  function dealFields(state,randomIndex) {
+    const sides=randomIndex(2) ? ['r','b'] : ['b','r'];
+    fields.forEach((id,i)=>{
+      const deck=state.deck[sides[i]].filter(card=>!isField(card));
+      deck.splice(randomIndex(deck.length+1),0,id);
+      state.deck[sides[i]]=deck;
+    });
+  }
+  const api=Object.freeze({MAX, limit, valid, deal, isField, dealFields});
   if (typeof module!=='undefined') module.exports=api;
   else root.DeckRules=api;
 })(globalThis);

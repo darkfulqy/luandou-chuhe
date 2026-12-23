@@ -8,6 +8,8 @@ const DeckRules = require('./deck-rules');
 const PORT = Number(process.env.PORT) || 3000;
 const INDEX = path.join(__dirname, 'index.html');
 const TURN = 40000, GRACE = 120000, MAX_BODY = 256 * 1024;
+// A client without quickCombo may still be playing the original long sequence.
+const LEGACY_WAIT = 90000, COMBO_WAIT = 20000, ACTION_WAIT = 15000, RETRY_DELAY = 5000;
 const rooms = new Map(), online = new Map();
 const id = () => randomBytes(12).toString('hex');
 const clean = s => String(s || '').trim().slice(0, 8);
@@ -52,9 +54,15 @@ function peers(room) {
   for (const p of room.viewers) push(p, { ...msg, seat: -1 });
   roster();
 }
+function clearPending(room) {
+  clearTimeout(room.pending?.timer);
+  room.pending = null;
+}
 function clearGame(room) {
   clearTimeout(room.timer);
-  room.state = room.pending = null;
+  clearPending(room);
+  room.state = null;
+  room.retry = false;
   room.deadline = 0;
   for (const v of room.viewers) {
     push(v, { t: 'err', code: 'closed' });
@@ -96,6 +104,7 @@ function dealPlans(room, state, fresh) {
       DeckRules.deal(state,side,cards,randomInt);
       room.pool[side]=cards.filter(Strategy.isPlan);
     }
+    DeckRules.dealFields(state,randomInt);
   }
   const live = new Set();
   for (const side of ['r','b']) {
@@ -135,7 +144,7 @@ function publish(room, t, info) {
   for (const p of [...room.players, ...room.viewers]) snapshot(room, p, t, info);
 }
 // 一次只结算一步。两端演算相同种子的动作，先完成的一端提交局面，另一端可在掉线时接手。
-function begin(room, act, expired = false) {
+function begin(room, act, expired = false, quickCombo = false) {
   const s = room.state;
   const side = s.turn;
   const onBoard = (r,c) => Number.isInteger(r) && Number.isInteger(c) && r >= 0 && r < 10 && c >= 0 && c < s.cols;
@@ -157,19 +166,40 @@ function begin(room, act, expired = false) {
   if (card && Strategy.isPlan(card.id)) {
     if (s.mana[side] < 2 || s.silence[side] || room.plans[side].length >= 3 ||
         room.plans[side].some(x => x.id === card.id)) return 'bad';
-    placed = { id:card.id };
-    if (card.id === 'szdt') {
-      const { r, c } = act.picks?.[0] || {};
+    placed = Strategy.place(card.id, act.picks?.[0]);
+    if ('r' in placed) {
+      const { r, c } = placed;
       if (!onBoard(r,c) || Strategy.pieceAt(s,r,c) ||
           s.terrain.some(x => x.r === r && x.c === c && x.kind === 'rock')) return 'bad';
-      Object.assign(placed, { r, c });
     }
     act = { k:'cast', side, uid:card.uid, seed:act.seed, mask:true };
   } else act = { ...act, mask:false };
   act.trigger = trigger;
-  room.placed = placed;
-  room.pending = { t: 'act', gid: s.gid, n: s.n + 1, act, expired };
-  for (const p of room.players) push(p, room.pending);
+  // Only event goes over SSE. The server owns the placement, failure votes
+  // and timeout. In particular, a secret card's target never enters the event.
+  const event = { t: 'act', gid:s.gid, n:s.n+1, actionId:id(), act, expired };
+  const pending = room.pending = { event, placed, failed:new Set() };
+  const combo = card?.id === 'qmlw' || card?.id === 'dsxp';
+  const delay = !quickCombo && !expired ? LEGACY_WAIT : combo ? COMBO_WAIT : ACTION_WAIT;
+  clearTimeout(room.timer);
+  pending.timer = setTimeout(() => rollback(room, pending), delay);
+  for (const p of room.players) push(p, event);
+}
+function rollback(room, pending) {
+  // The callback might already be queued when another client settles or rematches.
+  if (room.pending !== pending) return;
+  clearPending(room);
+  room.retry = true;
+  // A timed-out cast must not buy more turn time. Only a failed, server-driven
+  // pass gets a small grace period so persistent client errors cannot spin.
+  if (pending.event.expired) room.deadline = Date.now() + RETRY_DELAY;
+  publish(room, 'resume', { rollback:true, actionId:pending.event.actionId });
+  arm(room);
+}
+function checkFailures(room) {
+  const pending = room.pending;
+  if (!pending?.failed.size) return;
+  if (!room.players.some(p => p.res && !pending.failed.has(p))) rollback(room, pending);
 }
 function expire(room) {
   if (!room.timed || !room.state || room.state.winner || room.pending) return;
@@ -196,7 +226,7 @@ function validPlacement(pieces, cols) {
 function validState(s) {
   return s && typeof s.gid === 'string' && ['r','b'].includes(s.turn) && Array.isArray(s.pieces) &&
     [7,9,11].includes(s.cols) && Array.isArray(s.terrain) && s.terrain.length <= 110 &&
-    s.terrain.every(x => x && ['rock','mud','spring'].includes(x.kind) &&
+    s.terrain.every(x => x && ['rock','spring'].includes(x.kind) &&
       Number.isInteger(x.r) && Number.isInteger(x.c) && x.r >= 0 && x.r < 10 && x.c >= 0 && x.c < s.cols) &&
     validPlacement(s.pieces,s.cols) && ['r','b'].every(side => Array.isArray(s.hand?.[side]) &&
       s.hand[side].every(c => c && typeof c.uid === 'string' && typeof c.id === 'string') &&
@@ -236,7 +266,7 @@ function events(req, res, u) {
   if (room) {
     peers(room);
     if (room.state) snapshot(room, p, 'resume');
-    if (!watch && room.pending) push(p, room.pending);
+    if (!watch && room.pending) push(p, room.pending.event);
   } else roster();
   const hb = setInterval(() => res.write(': hb\n\n'), 15000);
   res.on('close', () => {
@@ -246,7 +276,10 @@ function events(req, res, u) {
     if (online.get(pid) === p) online.delete(pid);
     if (p.room) {
       if (p.watch) p.room.viewers.delete(p);
-      else p.release = setTimeout(() => { if (!p.res) leave(p); }, GRACE);
+      else {
+        p.release = setTimeout(() => { if (!p.res) leave(p); }, GRACE);
+        checkFailures(p.room);
+      }
       peers(p.room);
     }
     roster();
@@ -281,10 +314,11 @@ function command(p, m) {
     }
     case 'start':
       if (!other?.res || p.needDeck || other.needDeck || !validState(m.state) || m.state.n !== 0 || m.state.turn !== 'r' ||
-          (!s && r.players[0] !== p) || (s && m.rematch !== s.gid)) return 'busy';
+          (!s && r.players[0] !== p) || (s && (m.rematch !== s.gid || m.state.gid === s.gid))) return 'busy';
+      clearPending(r);
+      r.retry = false;
       dealPlans(r, m.state, true);
       r.state = m.state;
-      r.pending = null;
       r.deadline = r.timed ? Date.now() + TURN : null;
       arm(r); publish(r, 'start'); roster();
       break;
@@ -292,18 +326,30 @@ function command(p, m) {
       if (!s || s.winner || r.pending || s.gid !== m.gid || m.n !== s.n + 1 ||
           r.players[s.players[s.turn].seat] !== p || !['move','cast','end'].includes(m.act?.k)) return 'stale';
       if (r.timed && Date.now() >= r.deadline) { expire(r); return 'late'; }
-      return begin(r, m.act);
+      return begin(r, m.act, false, m.quickCombo === true);
+    case 'failed':
     case 'sync': {
-      const pending = r.pending;
-      if (!s || !pending || m.gid !== s.gid || m.n !== pending.n || !validState(m.state) ||
-          m.state.n !== m.n || m.state.gid !== s.gid) return;
+      const current = r.pending, pending = current?.event;
+      // The other player may already have committed the same move.
+      if (!s || !pending || m.gid !== pending.gid || m.n !== pending.n) return;
+      // A rollback reuses the step number. Never accept an untagged legacy
+      // snapshot for that step, even if it has the same game ID and turn.
+      const legacy = !r.retry && m.t === 'sync' && m.actionId === undefined;
+      if (!legacy && m.actionId !== pending.actionId) return 'stale';
       const end = pending.act.k === 'end';
-      if ((m.state.turn !== s.turn) !== end) return 'bad';
+      if (m.t === 'failed' || !validState(m.state) || m.state.n !== m.n ||
+          m.state.gid !== s.gid || (m.state.turn !== s.turn) !== end) {
+        current.failed.add(p);
+        checkFailures(r);
+        return;
+      }
       m.state.constructed=s.constructed;
-      Strategy.change(r.plans, s.turn, pending.act.trigger, r.placed);
+      Strategy.change(r.plans, s.turn, pending.act.trigger, current.placed);
       Strategy.resize(r.plans, s.cols, m.state.cols);
+      if (end) Strategy.pass(r.plans);
       dealPlans(r, m.state, false);
-      r.placed = null; r.pending = null;
+      clearPending(r);
+      r.retry = false;
       r.state = m.state;
       if (end) r.deadline = r.timed ? Date.now() + TURN : null;
       arm(r);
@@ -349,6 +395,16 @@ const server = http.createServer((req, res) => {
   if (req.method === 'GET' && ['/rules.js','/deck-rules.js','/builder.js','/builder.css','/relics.js','/standards.js','/board3d.js','/terrain.js','/river.js','/impact.js','/vendor/three.min.js','/vendor/three.LICENSE'].includes(p)) {
     return fs.readFile(path.join(__dirname, p.slice(1)), (err, data) => {
       res.writeHead(err ? 404 : 200, { 'Content-Type': p.endsWith('.js') ? 'text/javascript; charset=utf-8' : p.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/plain', 'Cache-Control':'no-cache' });
+      res.end(err ? 'not found' : data);
+    });
+  }
+  // 音效录音：只认 sfx/ 里的 mp3 和清单，文件名里不许带路径。取不到就 404，页面会改用合成音
+  const clip = req.method === 'GET' && /^\/sfx\/([\w-]+\.(?:mp3|json))$/.exec(p);
+  if (clip) {
+    return fs.readFile(path.join(__dirname, 'sfx', clip[1]), (err, data) => {
+      const mp3 = clip[1].endsWith('.mp3');
+      res.writeHead(err ? 404 : 200, { 'Content-Type': err ? 'text/plain' : mp3 ? 'audio/mpeg' : 'application/json; charset=utf-8',
+        'Cache-Control': mp3 && !err ? 'public, max-age=86400' : 'no-cache' });
       res.end(err ? 'not found' : data);
     });
   }

@@ -1,6 +1,6 @@
 /* Local deck workshop. The active deck is always a saved copy, never an unfinished draft. */
 window.createDeckBuilder = function createDeckBuilder({ root, skills, art }) {
-  const { MAX, valid, limit } = window.DeckRules;
+  const { MAX, valid, limit, isField } = window.DeckRules;
   const byId = new Map(skills.map(sk => [sk.id, sk]));
   const storageKey = 'luandou.deck-workshop.v1';
   const $ = id => document.getElementById(id);
@@ -20,8 +20,11 @@ window.createDeckBuilder = function createDeckBuilder({ root, skills, art }) {
     try {
       const state = JSON.parse(localStorage.getItem(storageKey));
       const decks = state.decks.filter(d => d && typeof d.id === 'string' && d.id &&
-        typeof d.name === 'string' && d.name.trim() && Array.isArray(d.cards) &&
-        d.cards.every(id => byId.has(id)) && valid(d.cards));
+        typeof d.name === 'string' && d.name.trim() && Array.isArray(d.cards))
+        // The game now deals the two board-size cards itself. Drop them from
+        // older decks and keep the rest, rather than discarding the whole deck.
+        .map(d => ({ ...d, cards:d.cards.filter(id => !isField(id)) }))
+        .filter(d => d.cards.every(id => byId.has(id)) && valid(d.cards));
       return { decks, active: decks.some(d => d.id === state.active) ? state.active : '' };
     } catch { return { decks: [], active: '' }; }
   }
@@ -82,7 +85,7 @@ window.createDeckBuilder = function createDeckBuilder({ root, skills, art }) {
         <div id="deckPicked" aria-label="已选卡牌，点击移除一张"></div>
         <div class="db-actions">
           <div class="db-help">同名最多 2 张 · 传说限 1 张</div>
-          <p>起手至多 4 张，抽完不补，建议带满。</p>
+          <p>起手至多 4 张，抽完不补，建议带满。放大、缩小棋盘的牌由系统每局各发一张，不占名额。</p>
           <div><button type="button" id="deckFill">补满 ${MAX} 张</button>
           <button type="button" id="deckSave" class="db-gold">保存并使用</button></div>
         </div>
@@ -109,7 +112,7 @@ window.createDeckBuilder = function createDeckBuilder({ root, skills, art }) {
 
   function options() {
     const use = $('deckSelect'), edit = $('deckSaved');
-    use.replaceChildren(new Option('经典牌库 · 76 张',''));
+    use.replaceChildren(new Option('经典牌库 · 73 张',''));
     edit.replaceChildren(new Option('新牌组',''));
     for (const d of saved) {
       use.add(new Option(d.name+' · '+d.cards.length+' 张',d.id));

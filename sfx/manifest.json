@@ -1,0 +1,102 @@
+{
+  "piece_pick": [
+    "piece_pick_1.mp3",
+    "piece_pick_2.mp3"
+  ],
+  "piece_place": [
+    "piece_place_1.mp3",
+    "piece_place_2.mp3",
+    "piece_place_3.mp3"
+  ],
+  "piece_capture": [
+    "piece_capture_1.mp3",
+    "piece_capture_2.mp3",
+    "piece_capture_3.mp3"
+  ],
+  "card_draw": [
+    "card_draw_1.mp3",
+    "card_draw_2.mp3"
+  ],
+  "card_slam": [
+    "card_slam_1.mp3",
+    "card_slam_2.mp3"
+  ],
+  "card_flip": [
+    "card_flip_1.mp3"
+  ],
+  "boom_big": [
+    "boom_big_1.mp3",
+    "boom_big_2.mp3"
+  ],
+  "boom_mid": [
+    "boom_mid_1.mp3",
+    "boom_mid_2.mp3"
+  ],
+  "thunder": [
+    "thunder_1.mp3"
+  ],
+  "glass": [
+    "glass_1.mp3",
+    "glass_2.mp3"
+  ],
+  "metal": [
+    "metal_1.mp3",
+    "metal_2.mp3"
+  ],
+  "slash": [
+    "slash_1.mp3",
+    "slash_2.mp3"
+  ],
+  "whoosh": [
+    "whoosh_1.mp3",
+    "whoosh_2.mp3"
+  ],
+  "gong": [
+    "gong_1.mp3"
+  ],
+  "drum": [
+    "drum_1.mp3",
+    "drum_2.mp3"
+  ],
+  "fire": [
+    "fire_1.mp3"
+  ],
+  "wind": [
+    "wind_1.mp3"
+  ],
+  "wave": [
+    "wave_1.mp3"
+  ],
+  "coin": [
+    "coin_1.mp3"
+  ],
+  "magic": [
+    "magic_1.mp3"
+  ],
+  "moo": [
+    "moo_1.mp3"
+  ],
+  "roar": [
+    "roar_1.mp3",
+    "roar_2.mp3"
+  ],
+  "arrow": [
+    "arrow_1.mp3"
+  ],
+  "tick": [
+    "tick_1.mp3",
+    "tick_2.mp3"
+  ],
+  "snuff": [
+    "snuff_1.mp3"
+  ],
+  "bell": [
+    "bell_1.mp3"
+  ],
+  "bonk": [
+    "bonk_1.mp3"
+  ],
+  "win": [
+    "win_1.mp3"
+  ]
+}
