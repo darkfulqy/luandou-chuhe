@@ -398,6 +398,16 @@ const server = http.createServer((req, res) => {
       res.end(err ? 'not found' : data);
     });
   }
+  // 音效录音：只认 sfx/ 里的 mp3 和清单，文件名里不许带路径。取不到就 404，页面会改用合成音
+  const clip = req.method === 'GET' && /^\/sfx\/([\w-]+\.(?:mp3|json))$/.exec(p);
+  if (clip) {
+    return fs.readFile(path.join(__dirname, 'sfx', clip[1]), (err, data) => {
+      const mp3 = clip[1].endsWith('.mp3');
+      res.writeHead(err ? 404 : 200, { 'Content-Type': err ? 'text/plain' : mp3 ? 'audio/mpeg' : 'application/json; charset=utf-8',
+        'Cache-Control': mp3 && !err ? 'public, max-age=86400' : 'no-cache' });
+      res.end(err ? 'not found' : data);
+    });
+  }
   if (req.method === 'GET' && (p === '/' || p === '/index.html')) {
     return fs.readFile(INDEX, (e, buf) => {
       if (e) { res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('找不到 index.html，它要和 server.js 放在同一个文件夹'); }

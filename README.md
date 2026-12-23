@@ -87,7 +87,7 @@
 
 ## 双人联机
 
-在线试玩页和完整解压源码后双击打开的 `index.html` 都支持单机对战。请保留旁边的 JS、CSS 文件和 `vendor` 目录。和朋友开房时，需要一台安装了 Node.js 的电脑运行随附的服务器，无需安装 npm 依赖。
+在线试玩页和完整解压源码后双击打开的 `index.html` 都支持单机对战。请保留旁边的 JS、CSS 文件和 `vendor` 目录。双击打开时浏览器不允许读取旁边的录音，音效会改用合成音。和朋友开房时，需要一台安装了 Node.js 的电脑运行随附的服务器，无需安装 npm 依赖。
 
 ```sh
 git clone https://github.com/darkfulqy/luandou-chuhe.git
@@ -122,7 +122,8 @@ npm test
 - [builder.js](builder.js) 和 [builder.css](builder.css) 实现选牌与牌组管理，[deck-rules.js](deck-rules.js) 在浏览器与服务器之间共用组牌规则。
 - [relics.js](relics.js) 绘制带红缨的青铜戈、柳叶矛和断箭。[standards.js](standards.js) 绘制两岸的小型军旗。启用系统减动设置时，战旗和河面会静止。松树、军旗与兵器都不占格。
 - [terrain.js](terrain.js) 绘制泥土、草木、战旗和金色棋线。[river.js](river.js) 用网格模拟过河和岸边落子的涟漪，俯视模式使用简化的流动水纹。[impact.js](impact.js) 绘制落子扬尘和吃子碎片。
+- [sfx/](sfx) 存放 44 段真实录音，来自 Kenney、rubberduck、StarNinjas 等作者发布的音效包，全部是 CC0，逐条来源见 [sfx/CREDITS.md](sfx/CREDITS.md)。大厅显示后才在后台下载，共约 0.6 MB。录音没下载完、取不到或解不开时，自动改用浏览器现场合成的声音。想换录音，改 [sfx/manifest.json](sfx/manifest.json) 和 `index.html` 里的 `MIX` 混音表。
 - [rules.js](rules.js) 在联机服务器与单机模式之间共享暗谋触发和路径判定。
 - [server.js](server.js) 用 Node.js 内置模块提供页面、在线大厅、邀请、观战、回合计时与棋局同步。
 
-本项目采用 [GNU GPL 第 3 版](LICENSE)（`GPL-3.0-only`）。
+本项目采用 [GNU GPL 第 3 版](LICENSE)（`GPL-3.0-only`）。`sfx/` 里的录音仍按 CC0 1.0 使用。

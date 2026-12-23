@@ -562,18 +562,25 @@ const opt = { sound: true, shake: true, reduce: !!(window.matchMedia && matchMed
 const ui = { wide: true, cw: 124, peek: 88 };
 const cfg = { mode: 'ai' };
 
-/* ================= 音效：全部用 WebAudio 现场合成 ================= */
-const A = { ctx: null, out: null, nb: null, unlocked: false };
+/* ================= 音效：真实录音打底，WebAudio 合成音作后备 ================= */
+const A = { ctx: null, out: null, rev: null, nb: null, unlocked: false };
+const VOL = .5;
 function actx() {
   if (instantSkill || !opt.sound || !A.unlocked) return null;
   try {
     if (!A.ctx) {
       const C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
       A.ctx = new C();
-      const comp = A.ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 8;
-      A.out = A.ctx.createGain(); A.out.gain.value = .75; A.out.connect(comp); comp.connect(A.ctx.destination);
-      const n = A.ctx.sampleRate * 2; A.nb = A.ctx.createBuffer(1, n, A.ctx.sampleRate);
-      const d = A.nb.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+      const comp = A.ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 8; comp.attack.value = .008;
+      // 压缩器后面再加一道软削顶：大招叠在一起也不爆音，低频还能带出一点泛音，小喇叭才听得见
+      const soft = A.ctx.createWaveShaper(); soft.curve = Float32Array.from({ length: 513 }, (_, i) => Math.tanh((i / 256 - 1) * 1.4) * 1.1);
+      A.out = A.ctx.createGain(); A.out.gain.value = VOL; A.out.connect(comp); comp.connect(soft); soft.connect(A.ctx.destination);
+      const sr = A.ctx.sampleRate, hiss = (d, fade) => { for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (fade ? (1 - i / d.length) ** 3 : 1); };
+      A.nb = A.ctx.createBuffer(1, sr * 2, sr); hiss(A.nb.getChannelData(0));
+      // 混响：拿一段渐弱的噪声当房间，大动静往里送一点，砸完才有余震
+      const room = A.ctx.createConvolver(), ir = A.ctx.createBuffer(2, Math.floor(sr * 1.8), sr), dull = A.ctx.createBiquadFilter();
+      hiss(ir.getChannelData(0), true); hiss(ir.getChannelData(1), true); room.buffer = ir; dull.frequency.value = 3600;
+      A.rev = A.ctx.createGain(); A.rev.connect(dull); dull.connect(room); room.connect(A.out);
     }
     if (A.ctx.state === 'suspended') A.ctx.resume().catch(() => {});
     return A.ctx;
@@ -625,7 +632,7 @@ const sfx = {
   slash() { noise(.22, { type: 'bandpass', f: 5000, to: 900, q: 2, g: .6 }); tone(1500, .18, { to: 260, type: 'triangle', g: .3 }); },
   zap() { noise(.25, { type: 'highpass', f: 1800, g: .6 }); tone(1900, .2, { to: 70, type: 'sawtooth', g: .35 }); tone(80, .4, { to: 30, g: .7 }); },
   thunder() { noise(1.6, { f: 300, to: 50, g: .9, a: .03 }); tone(60, 1.2, { to: 25, g: .6 }); },
-  arrow(t = 0) { noise(.16, { type: 'bandpass', f: 3500, to: 1500, q: 3, g: .22, t }); },
+  arrow(v = 1, t = 0) { noise(.16, { type: 'bandpass', f: 3500, to: 1500, q: 3, g: .22, t }); },
   fire() { noise(.5, { type: 'bandpass', f: 900, to: 300, q: .7, g: .5, a: .05 }); for (let i = 0; i < 6; i++) noise(.03, { type: 'highpass', f: 3000, g: .25, t: Math.random() * .4 }); },
   pop() { tone(420, .1, { to: 880, type: 'triangle', g: .3 }); },
   pluck(f, t = 0, v = .3) { tone(f, .5, { type: 'triangle', g: v, t }); tone(f * 2, .3, { g: v * .4, t }); },
@@ -664,7 +671,86 @@ const sfx = {
     } catch (e) {}
     noise(.9, { type: 'bandpass', f: 400, q: .7, g: .35, a: .1 });
   },
+  pick() { tone(520, .05, { type: 'triangle', g: .14 }); },                  // 提起棋子
+  slam() { tone(130, .16, { to: 50, g: .7 }); noise(.07, { f: 700, g: .4 }); },   // 牌拍在桌上
+  reveal() { sfx.gong(); },                                                  // 暗谋揭晓
+  giant() { sfx.charge(); },                                                 // 巨子变身
+  stomp(v = 1) { tone(110, .45, { to: 34, g: .9 * v }); noise(.12, { f: 420, g: .5 * v }); },   // 巨子落脚
+  splash(v = 1) { noise(.3, { type: 'bandpass', f: 1500, to: 500, q: .8, g: .2 * v, a: .03 }); },   // 踩水、过河
+  tock(v = 1) { tone(1250, .035, { type: 'triangle', g: .12 * v }); },       // 回合烛最后十秒
+  snuff() { noise(.5, { type: 'bandpass', f: 900, to: 200, q: .8, g: .3, a: .02 }); },   // 烛尽
 };
+
+/* 录音层：sfx/ 里是挑好的 CC0 真实录音，来源见 sfx/CREDITS.md。大厅先出来，录音在后台慢慢取，取到哪段用哪段。
+   双击打开的单机版读不到文件，或者没取完、取不到、解不开的时候，上面的合成音照常响。 */
+const SMP = {};                                   // 角色（drum）和单个文件（drum_2）都能查到解码好的录音
+async function loadSamples() {
+  if (location.protocol === 'file:' || !window.OfflineAudioContext) return;
+  const get = async f => { const r = await fetch('sfx/' + f, { priority: 'low' }); if (!r.ok) throw Error(f + ' ' + r.status); return r; };
+  const queue = [], dec = new OfflineAudioContext(1, 1, 48000);   // 用它解码，不必等玩家点第一下
+  const worker = async () => {
+    for (let job; (job = queue.shift());) try {
+      const [role, file] = job, buf = await dec.decodeAudioData(await (await get(file)).arrayBuffer()), d = buf.getChannelData(0);
+      let i = 0; while (i < d.length && Math.abs(d[i]) < .02) i++;
+      buf.lead = i / buf.sampleRate;              // Safari 解 MP3 会在开头多出十几毫秒静音，不裁掉落子就慢半拍
+      for (const key of [role, file.replace('.mp3', '')]) (SMP[key] ||= []).push(buf);
+    } catch (e) {}                                // 少一段就少一段，用到它的音效继续走合成音
+  };
+  try {
+    for (const [role, files] of Object.entries(await (await get('manifest.json')).json())) for (const f of files) queue.push([role, f]);
+    await Promise.all([worker(), worker()]);      // 同时只取两段：浏览器对一台服务器的连接有限，要留给开房间和出招
+  } catch (e) {}
+}
+// 放一段录音。g 音量，v 这一下的轻重：越重越响也越沉。每次音高再差一点，连着响不像复读；fix 的有音准，不许动
+const voices = {};
+function smp(key, g, v, o) {
+  const c = actx(); if (!c) return;
+  try {
+    const t0 = c.currentTime + (o.t || 0), buf = pick(SMP[key]), src = c.createBufferSource(), gn = c.createGain(), row = voices[key] ||= [];
+    src.buffer = buf; src.playbackRate.value = (o.rate || 1) * (o.fix ? 1 : v ** -.25 * rand(.96, 1.04));
+    gn.gain.value = g * v; src.connect(gn); gn.connect(A.out);
+    if (o.rev) { const send = c.createGain(); send.gain.value = o.rev; gn.connect(send); send.connect(A.rev); }
+    src.start(t0, buf.lead + (o.at || 0));
+    if (o.cut) { gn.gain.setTargetAtTime(0, t0 + o.cut, .06); src.stop(t0 + o.cut + .4); }
+    if (o.t) return;
+    if (row.length > 3) row.shift().gain.setTargetAtTime(0, t0, .02);   // 同一段最多叠四层，再多就让最早的让位
+    row.push(gn); src.onended = () => { const i = row.indexOf(gn); if (i >= 0) row.splice(i, 1); };
+  } catch (e) {}
+}
+// 每个音效由哪几层录音叠成：[合成音要不要垫在下面, [录音, 音量, 其他], …]。从轻到重排：群魔乱舞连放时
+// 不逐个出声，每张牌只响它用到的音效里最重的一个，都比 slam 轻就响 slam，见 runDance
+const MIX = {
+  select: [0, ['card_flip', .7]], pick: [0, ['piece_pick', .9]], tock: [0, ['tick', .3]], snuff: [0, ['snuff', .45]],
+  turn: [1, ['bell', .16, { fix: 1 }]], draw: [0, ['card_draw', .65]], cardPlay: [0, ['card_draw', .9, { rate: .85 }], ['whoosh', .4, { rate: .75 }]],
+  move: [1, ['piece_place', 1.25], ['drum_2', .25, { rate: 1.3 }]], guqin: [1, ['card_slam', .9]], splash: [0, ['wave', .45, { rate: 1.3, at: .13 }]],
+  whoosh: [1, ['whoosh', .7, { rate: .7 }]], wind: [0, ['wind', .45, { rev: .2 }]], bonk: [1, ['bonk', .45]], arrow: [1, ['arrow', .6]],
+  slam: [1, ['card_slam', 1.5, { rev: .15 }], ['drum_2', .8, { rate: 1.15 }]],
+  magic: [1, ['magic', .22, { rate: 1.082, fix: 1, rev: .2 }]],         // 升到这个音高，才和合成的五声音阶合得上
+  thud: [1, ['drum_2', .9], ['piece_capture_2', .8], ['piece_place_2', 1, { rate: .75 }]],
+  drum: [1, ['drum_2', 1, { rev: .2 }], ['boom_mid_2', .4, { rate: .7, cut: .2 }], ['drum_1', .7, { cut: .5 }]],
+  gong: [1, ['gong', .7, { rate: .62, rev: .4 }]], reveal: [1, ['card_flip', 1.4]],
+  clank: [0, ['metal', .9, { rev: .15 }]], coin: [1, ['coin', .9]], ice: [1, ['glass', .5, { rate: 1.35, rev: .2 }]], crash: [1, ['glass', 1, { rev: .2 }]],
+  mud: [1, ['wave', 1, { rate: .55, at: .15 }]], moo: [0, ['moo', .55, { rev: .15 }]], win: [0, ['win', .85, { rev: .25 }]],
+  cap: [1, ['piece_capture', 1.2, { rev: .18 }], ['piece_place_1', 1.5, { rate: .72 }], ['drum_2', .9, { rate: 1.1 }]],
+  rumble: [1, ['thunder', .7, { rate: .85, cut: 1.1 }], ['drum_1', .8, { rate: .75 }]],
+  giant: [1, ['roar_2', .9, { rate: .72, rev: .3 }]], stomp: [1, ['boom_mid', .9, { rev: .3 }], ['drum_2', .9, { rate: .8 }]],
+  thunder: [1, ['thunder', 1.3, { rev: .4 }], ['boom_mid_2', .5, { rate: .8 }]], boom: [1, ['boom_big', 1.2, { rev: .45 }], ['boom_mid_2', 1.1, { rate: .85, rev: .3 }]],
+  wave: [1, ['wave', 1.1, { rate: .7, at: .1, rev: .35 }]], slash: [0, ['slash', .7, { rev: .1 }]], fire: [0, ['fire', 1.2, { rev: .15 }]],
+  zap: [1, ['boom_mid_2', .9, { rate: 1.3, rev: .3 }]], roar: [1, ['roar_1', .9, { rev: .3 }], ['roar_2', .8]],
+};
+const order = Object.keys(MIX);
+let cue = '';                                     // 连放中的这张牌该响哪个
+for (const name of order) {
+  const syn = sfx[name], [under, ...layers] = MIX[name];
+  // v 轻重，t 延迟几秒，cut 到点就收（连放用，只放录音）
+  sfx[name] = (v = 1, t = 0, cut = 0) => {
+    if (instantSkill) { if (order.indexOf(name) > order.indexOf(cue)) cue = name; return; }
+    if (!layers.every(([key]) => SMP[key])) { if (!cut) syn(v, t); return; }
+    for (const [key, g, o] of layers) smp(key, g, v, { ...o, t, cut: cut || o?.cut });
+    if (under && !cut) syn(v, t);
+  };
+}
+if (window.requestIdleCallback) requestIdleCallback(loadSamples, { timeout: 1500 }); else setTimeout(loadSamples, 300);
 
 /* ================= 棋局状态 ================= */
 let B = [], S = null, uid = 1;
@@ -765,7 +851,7 @@ function giantCard() {
       if(!plan) return;
       const {dr,dc,pushes,victims}=plan;
       const scale=scaleOf(p);
-      sfx.charge();
+      sfx.giant();
       for(const q of victims) kill(q,'shatter');
       const slides=pushes.map(({q,r,c})=>{
         put(q,r,c);
@@ -1770,7 +1856,7 @@ function updatePlans() {
 function announcePlan(id, side = opp(S.turn)) {
   const name = planText[id][0];
   logSkill(side,id,'暗谋揭晓'); toast('暗谋 · ' + name);
-  sfx.gong();
+  sfx.reveal();
   if (id !== 'nzsx') ring(W/2,H/2,'#dbb4ff',230,.65,5);      // 泥潭的动静画在陷住的棋子身上，见 mudCatch
 }
 // 陷进泥潭：全场压暗只留这一处，泥浪从棋子脚下炸开，牌名砸下来，棋子沉下去再挣两下
@@ -2066,7 +2152,7 @@ async function resolveDanceCard(batch,sk,who,picks) {
     batch.cancel=()=>reject(EPOCH);
     timer=setTimeout(()=>reject(new Error('连招结算超时 '+sk.id)),2000);
   });
-  instantSkill=true;
+  instantSkill=true; cue='slam';
   try {
     await Promise.race([sk.run(who,picks),interrupted]);
   } finally {
@@ -2107,11 +2193,12 @@ async function runDance(side) {
       const target=picks[picks.length-1];
       if(target) ring(cx(target.c),cy(target.r),sk.color,52,.25,3);
       sfx.pluck(290+24*i,0,.08);
+      sfx[cue](.8,0,.3);                // 每张牌只响最有分量的一声，下一张来之前收住
       await dancePause(batch,remaining);
     }
     if(batch.epoch!==epoch) throw EPOCH;
     logLine('群魔乱舞一共放了 '+done+' 张牌');
-    if(!batch.fast) { sfx.drum(.45); ring(W/2,H/2,'#e4adff',128,.32,3); }
+    if(!batch.fast) { sfx.stomp(.8); ring(W/2,H/2,'#e4adff',128,.32,3); }
   } finally {
     if(dance===batch) {
       dance=null; danceBar.hidden=true;
@@ -2136,7 +2223,7 @@ const SKILLS = [
     async run(s) {
       const ts = lshuffle(targets(s)).slice(0, 4), top = s === 'r' ? 0 : 5, ya = Math.min(cy(top), cy(top + 4));
       setTint('#000', .4); sfx.whoosh();
-      for (let i = 0; i < 50; i++) { const d = rand(0, .9); arrow(rand(MX - 30, W - MX + 30), ya + rand(-30, CELL * 4 + 30), d); if (i % 6 === 0) sfx.arrow(d + .25); }
+      for (let i = 0; i < 50; i++) { const d = rand(0, .9); arrow(rand(MX - 30, W - MX + 30), ya + rand(-30, CELL * 4 + 30), d); if (i % 6 === 0) sfx.arrow(1, d + .25); }
       ts.forEach((p, i) => arrow(p.x, p.y, .3 + i * .17));
       await sleep(600);
       for (const p of ts) { kill(p, 'shatter'); shake(13); sfx.thud(); await sleep(170); }
@@ -3049,8 +3136,11 @@ async function revealCard(side, card, o, leadMs) {
   el.querySelector('.tilt').style.transform = '';
   el.style.transform = `translate(${ctrX - z.cw / 2}px,${ctrY + z.ch * z.cast / 2 - z.ch}px) rotate(0deg) scale(${z.cast})`;
   el.classList.remove('down'); if (!leadMs) sfx.cardPlay(); layoutHand();
-  const quick=sk.id==='qmlw';
-  if(!document.hidden || !quick) await sleep(quick ? Math.max(100,360-leadMs) : o ? Math.max(120,640-leadMs) : 980);
+  const quick=sk.id==='qmlw', land=Math.max(0,300-leadMs);
+  if(!document.hidden || !quick) {
+    await sleep(land); sfx.slam(); shake(5);
+    await sleep((quick ? Math.max(100,360-leadMs) : o ? Math.max(120,640-leadMs) : 980)-land);
+  }
   if(quick) { el.remove(); return; }
   el.classList.add('burn');
   burst(W / 2, H / 2, { n: 46, colors: [sk.color, '#fff', '#ffe3a8'], spd: [120, 620], life: [.4, .9], size: [2, 6], shape: 's', end: 1 });
@@ -3214,7 +3304,7 @@ async function endTurnFlow(leadMs=0) {
   S.maxMana[o] = Math.min(10, S.maxMana[o] + 1); S.mana[o] = (S.silence[o] || owed) ? 0 : S.maxMana[o];
   for (const p of mine(o)) if (p.shield > 0) p.shield--;
   const d = drawLogic(o);
-  refreshUI(); sfx.turn();
+  refreshUI(); sfx.turn(o === me ? 1 : .5);
   floatText(W / 2, H / 2, o === me ? '你的回合' : '对手回合', o === me ? '#ffe3a8' : '#a39078', 44);
   if (!d) logLine(NAME[o]+'的自选牌组已抽完，本回合不抽牌');
   else if (d.burned) { logSkill(o,d.card.id,'手牌满了，烧掉'); if (o === me) toast('手牌满了，新抽的牌被烧掉'); }
@@ -3230,7 +3320,8 @@ async function intro(sk, side) {
   [...sk.name].forEach((ch, i) => { const sp = document.createElement('span'); sp.textContent = ch; sp.style.animationDelay = (.12 + i * .13) + 's'; box.appendChild(sp); });
   splashEl.className = 'on';
   sfx.gong(); sfx.whoosh();
-  for (let i = 0; i < 4; i++) { await sleep(i === 0 ? 270 : 130); sfx.drum(1); shake(12 + i * 4); }
+  for (let i = 0; i < 4; i++) { await sleep(i === 0 ? 270 : 130); sfx.drum(.6 + i * .14); shake(12 + i * 4); }
+  if (sk.cost >= 5) sfx.stomp();
   await sleep(520);
   splashEl.classList.add('out'); await sleep(240); splashEl.className = '';
 }
@@ -3294,7 +3385,9 @@ function fireworks(e) {
 // Ripple positions are in tabletop units. Trigger a wake on the actual crossing,
 // even for a cannon jump that lands several ranks beyond the far bank.
 function crossingWake(x0,y0,x1,y1) {
-  if (opt.reduce || (y0-H/2)*(y1-H/2)>=0) return;
+  if ((y0-H/2)*(y1-H/2)>=0) return;
+  sfx.splash();
+  if (opt.reduce) return;
   const x=lerp(x0,x1,(H/2-y0)/(y1-y0));
   stage?.impulse(x-W/2,0,1.65);
   burst(x,H/2,{n:16,colors:['#b3ffeb','#68b5c6','#fff'],shape:'leaf',size:[1,3],
@@ -3305,8 +3398,10 @@ function landing(fromX,fromY,x,y,capture,side,scale=1) {
   const water=Math.abs(y-H/2)<=34;
   if (!opt.reduce) stage?.impulse(x-W/2,H/2-y,capture?2:.9);
   addFx(battleImpact({fromX,fromY,x,y,capture,side,scale,water,reduce:opt.reduce}));
-  if (capture) { sfx.cap();sfx.slash();hitstop(.045);shake(7);kick(.018); }
+  if (capture) { sfx.cap();sfx.slash(.6);hitstop(.045);shake(7);kick(.018); }
   else sfx.move();
+  if (scale>1.2) sfx.stomp(.7);                               // 巨子落脚
+  if (water && (fromY-H/2)*(y-H/2)>=0) sfx.splash(.6);         // 踩在岸边。过河那一下已由 crossingWake 出过水声
 }
 function travelSeconds(p,r,c) { return Math.min(.42,.19+Math.hypot(r-p.r,c-p.c)*.038); }
 async function doMove(p, r, c, leadMs=0) {
@@ -3539,7 +3634,7 @@ async function aiTurn() {
 }
 
 /* ================= 40 秒回合烛 ================= */
-let deadline = 0;
+let deadline = 0, tocked = 0;
 const candle = $('#turnClock');
 function stopClock() { deadline = 0; candle.hidden = true; }
 function setDeadline(value) {
@@ -3559,6 +3654,8 @@ function renderClock() {
   candle.style.setProperty('--wax', Math.min(1, left / 40000));
   candle.classList.toggle('low', seconds <= 10);
   candle.classList.toggle('out', seconds === 0);
+  if (seconds < tocked) { if (!seconds) sfx.snuff(); else if (seconds <= 10) sfx.tock(S.turn === me && !net.watch ? 1 : .4); }
+  tocked = seconds;
   $('#clockSide').textContent = S.turn === 'r' ? '红方' : '黑方';
   $('#seconds').textContent = seconds + 's';
   if (drawer.open) $('#historyTime').textContent = NAME[S.turn]+' · '+seconds+'s';
@@ -4136,7 +4233,7 @@ function onCell(r, c) {
   }
   if (p && p.side === me) {
     if (S.movesLeft <= 0) { toast('这回合的步数走完了，可以出牌或结束回合'); return; }
-    S.sel = p; S.selMoves = movesOf(p, S.moveIdx >= 1); sfx.select();
+    S.sel = p; S.selMoves = movesOf(p, S.moveIdx >= 1); sfx.pick();
     if (p.size) toast((p.size===1?'巨子 · 走一步横扫':'轻身 · 跳马')+'，剩余 '+p.sizeT+' 回合');
     if (p.frozen) toast(p.ice ? '它冻住了，动不了' : '它被关着，动不了'); else if (p.tired) toast('它刚到位，这回合歇一手');
   } else { S.sel = null; S.selMoves = []; }
@@ -4162,7 +4259,7 @@ $('#bNew').addEventListener('click', e => {
 });
 $('#bAgain').addEventListener('click', rematch);
 
-$('#bSound').addEventListener('click', e => { opt.sound = !opt.sound; e.currentTarget.textContent = '音效 ' + (opt.sound ? '开' : '关'); if (opt.sound) sfx.select(); });
+$('#bSound').addEventListener('click', e => { opt.sound = !opt.sound; if (A.out) A.out.gain.value = opt.sound ? VOL : 0; e.currentTarget.textContent = '音效 ' + (opt.sound ? '开' : '关'); if (opt.sound) sfx.select(); });
 $('#bShake').addEventListener('click', e => { opt.shake = !opt.shake; e.currentTarget.textContent = '震屏 ' + (opt.shake ? '开' : '关'); });
 
 function layout() {
