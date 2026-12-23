@@ -25,7 +25,7 @@ test.beforeEach(async ({page}) => {
     if(i>=0) [s.hand.r[0].id,s.deck.r[i]]=['qmlw',s.hand.r[0].id];
     s.mana.r=s.maxMana.r=10;
     combo.loadState(s,{deal:false});
-    combo.cast=()=>combo.perform({k:'cast',side:'r',uid:s.hand.r.find(c=>c.id==='qmlw').uid,seed:4});
+    combo.cast=()=>combo.perform({k:'cast',side:'r',uid:s.hand.r.find(c=>c.id==='qmlw').uid,seed:245});
   });
 });
 

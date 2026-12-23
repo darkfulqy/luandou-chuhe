@@ -104,6 +104,7 @@ function dealPlans(room, state, fresh) {
       DeckRules.deal(state,side,cards,randomInt);
       room.pool[side]=cards.filter(Strategy.isPlan);
     }
+    DeckRules.dealFields(state,randomInt);
   }
   const live = new Set();
   for (const side of ['r','b']) {
@@ -165,12 +166,11 @@ function begin(room, act, expired = false, quickCombo = false) {
   if (card && Strategy.isPlan(card.id)) {
     if (s.mana[side] < 2 || s.silence[side] || room.plans[side].length >= 3 ||
         room.plans[side].some(x => x.id === card.id)) return 'bad';
-    placed = { id:card.id };
-    if (card.id === 'szdt') {
-      const { r, c } = act.picks?.[0] || {};
+    placed = Strategy.place(card.id, act.picks?.[0]);
+    if ('r' in placed) {
+      const { r, c } = placed;
       if (!onBoard(r,c) || Strategy.pieceAt(s,r,c) ||
           s.terrain.some(x => x.r === r && x.c === c && x.kind === 'rock')) return 'bad';
-      Object.assign(placed, { r, c });
     }
     act = { k:'cast', side, uid:card.uid, seed:act.seed, mask:true };
   } else act = { ...act, mask:false };
@@ -226,7 +226,7 @@ function validPlacement(pieces, cols) {
 function validState(s) {
   return s && typeof s.gid === 'string' && ['r','b'].includes(s.turn) && Array.isArray(s.pieces) &&
     [7,9,11].includes(s.cols) && Array.isArray(s.terrain) && s.terrain.length <= 110 &&
-    s.terrain.every(x => x && ['rock','mud','spring'].includes(x.kind) &&
+    s.terrain.every(x => x && ['rock','spring'].includes(x.kind) &&
       Number.isInteger(x.r) && Number.isInteger(x.c) && x.r >= 0 && x.r < 10 && x.c >= 0 && x.c < s.cols) &&
     validPlacement(s.pieces,s.cols) && ['r','b'].every(side => Array.isArray(s.hand?.[side]) &&
       s.hand[side].every(c => c && typeof c.uid === 'string' && typeof c.id === 'string') &&
@@ -346,6 +346,7 @@ function command(p, m) {
       m.state.constructed=s.constructed;
       Strategy.change(r.plans, s.turn, pending.act.trigger, current.placed);
       Strategy.resize(r.plans, s.cols, m.state.cols);
+      if (end) Strategy.pass(r.plans);
       dealPlans(r, m.state, false);
       clearPending(r);
       r.retry = false;

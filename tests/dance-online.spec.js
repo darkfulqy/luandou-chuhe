@@ -31,7 +31,7 @@ async function openRoom(host, context) {
         const j = s.hand.r.findIndex(c => c.id === 'qmlw');
         [s.hand.r[0], s.hand.r[j]] = [s.hand.r[j], s.hand.r[0]];
       }
-    } else if (m.t === 'act' && m.act.k === 'cast') m.act.seed = 4;
+    } else if (m.t === 'act' && m.act.k === 'cast') m.act.seed = 245;
     else return route.continue();
     await route.continue({postData:JSON.stringify(m)});
   });
@@ -82,7 +82,7 @@ test('群魔乱舞单方跳过动画，两端都结算十张牌且能继续换�
   for (const p of players) {
     await expect(p.locator('#danceBar')).toBeHidden();
     await expect(p.locator('#log')).toContainText('群魔乱舞一共放了 10 张牌');
-    expect(await p.evaluate(() => danceEvents[0])).toMatchObject({t:'act', seed:4, n:1});
+    expect(await p.evaluate(() => danceEvents[0])).toMatchObject({t:'act', seed:245, n:1});
   }
   const played = await snapshot(host);
   // 顺手牵羊 can legally steal the other player's copy of 群魔乱舞.
@@ -102,7 +102,7 @@ test('群魔乱舞两端结算异常，服务器回滚卡牌、气珠和棋子�
   const before = await Promise.all(players.map(p => snapshot(p,false)));
   for (const p of players) {
     await p.evaluate(() => {
-      // Seed 4 starts with 泰山压顶. Fail after it has already removed pieces.
+      // Seed 245 starts with 泰山压顶. Fail after it has already removed pieces.
       const skill = __qi.SK.tsyd, original = skill.run;
       skill.run = async (...args) => {
         await original.apply(skill,args);
@@ -124,7 +124,7 @@ test('群魔乱舞两端结算异常，服务器回滚卡牌、气珠和棋子�
   }
   await settled(players,0);
   const events = await host.evaluate(() => danceEvents);
-  expect(events[0]).toMatchObject({t:'act', seed:4, n:1});
+  expect(events[0]).toMatchObject({t:'act', seed:245, n:1});
   expect(events[1]).toMatchObject({t:'resume', rollback:true, n:0, actionId:events[0].actionId});
   expect(failures).toEqual([events[0].actionId,events[0].actionId]);
   for (const [i,p] of players.entries()) {

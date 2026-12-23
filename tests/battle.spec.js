@@ -56,7 +56,7 @@ test('守株待兔在中途禁锢，炮、炮架、目标均存活，禁锢只�
   expect(result).toEqual(['C','H','C',32,[2,1,1,0],0]);
 });
 
-test('7、9、11 路切换不丢子，山地阻断车炮，体型、泥潭与泉眼可结算',async({page})=>{
+test('7、9、11 路切换不丢子，山地阻断车炮，体型与泉眼可结算',async({page})=>{
   await fixture(page);
   const warnings=[];
   page.on('console',m=>{ if(m.text().includes('GL_INVALID')) warnings.push(m.text()); });
@@ -75,11 +75,7 @@ test('7、9、11 路切换不丢子，山地阻断车炮，体型、泥潭与泉
     const diagonal=q.movesOf(pawn).some(([r,c])=>r===5&&c===6);
     await q.SK.xqll.run('r',[{r:6,c:5}]);
     const horse=q.movesOf(pawn).some(([r,c])=>r===4&&c===6);
-    await q.SK.nzsx.run('r',[{r:5,c:5}]);
-    const save=q.snap(); f.loadState(save);
-    await f.perform({k:'move',fr:6,fc:5,r:5,c:5,seed:4});
-    const stuck=q.B[5][5].frozen;
-    f.loadState(save);
+    f.loadState(q.snap());
     await q.SK.kmfc.run('r',[{r:5,c:5}]);
     q.S.mana.r=0;
     await f.perform({k:'move',fr:6,fc:5,r:5,c:5,seed:5});
@@ -89,10 +85,10 @@ test('7、9、11 路切换不丢子，山地阻断车炮，体型、泥潭与泉
     await f.perform({k:'end',seed:5});
     await f.perform({k:'end',seed:5});
     await f.perform({k:'end',seed:5});
-    return {dims,cannonBlocked,diagonal,horse,stuck,energy,hand,terrain:q.S.terrain.length,size:q.B[5][5].size};
+    return {dims,cannonBlocked,diagonal,horse,energy,hand,terrain:q.S.terrain.length,size:q.B[5][5].size};
   });
   expect(warnings).toEqual([]);
-  expect(result).toEqual({dims:[[7,32,3],[9,32,4],[11,32,5]],cannonBlocked:true,diagonal:true,horse:true,stuck:2,energy:2,hand:5,terrain:0,size:0});
+  expect(result).toEqual({dims:[[7,32,3],[9,32,4],[11,32,5]],cannonBlocked:true,diagonal:true,horse:true,energy:2,hand:5,terrain:0,size:0});
 });
 
 test('棋盘正对玩家，拖动只调俯角，切换俯视后落点准确',async({page})=>{
@@ -147,7 +143,7 @@ test('暗谋对玩家和观众保密，刷新后本人仍能查看',async({page,
   await viewer.waitForFunction(()=>__qi.net.started);
   const own=await page.evaluate(()=>{
     const card=__qi.S.hand.r.find(c=>Strategy.isPlan(c.id));
-    __qi.submit({k:'cast',side:'r',uid:card.uid,picks:card.id==='szdt'?[{r:4,c:2}]:[]});
+    __qi.submit({k:'cast',side:'r',uid:card.uid,picks:__qi.SK[card.id].steps?[{r:4,c:2}]:[]});
     return __qi.SK[card.id].name;
   });
   await expect(page.locator('#minePlans')).toContainText(own);

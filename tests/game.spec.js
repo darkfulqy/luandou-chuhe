@@ -29,7 +29,7 @@ test('单机版能开局、走棋并完成电脑回合', async ({ page }) => {
     const { pieces, hand, deck } = snap();
     return [cfg.mode, net.avail, pieces.length, hand.r.length + deck.r.length];
   });
-  expect(initial).toEqual(['ai', false, 32, 76]);
+  expect(initial).toEqual(['ai', false, 32, 73]);
   await advancePawn(page);
   await page.waitForFunction(() => {
     const { S } = window.__qi;

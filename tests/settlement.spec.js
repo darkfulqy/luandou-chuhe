@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const { createRequire } = require('node:module');
 const { EventEmitter } = require('node:events');
+const DeckRules = require('../deck-rules');
 
 // Exercise server.js through its actual HTTP/SSE handlers. Only the transport
 // and clock are replaced; no test ports, shorter production timeouts or sleeps.
@@ -60,9 +61,9 @@ function match(card='qmlw', timed=false) {
   expect(post('r',{t:'start',state:base})).toBe(200);
   const state=last(red,'start').state;
   const viewer=join('w');
-  function cast(quickCombo=true) {
+  function cast(quickCombo=true, spot={r:3,c:2}) {
     expect(post('r',{t:'act',gid:state.gid,n:1,quickCombo,
-      act:{k:'cast',side:'r',uid:'r1',seed:99,picks:[{r:3,c:2}]}})).toBe(200);
+      act:{k:'cast',side:'r',uid:'r1',seed:99,picks:[spot]}})).toBe(200);
     return last(red,'act');
   }
   function fail(side, m) {
@@ -101,6 +102,66 @@ test('一端失败仍可由另一端结算，成功、重连与观战消息都�
     expect(last(client,'sync').info.cardId).toBe('mask');
     expect(JSON.stringify(client.messages)).not.toContain('"r":3');
   }
+});
+
+test('泥潭每次都由服务器截停，四次换手后干涸，位置只有埋的人收得到', ()=>{
+  const {red,black,viewer,cast,post,sync,last,join,state}=match('nzsx');
+  sync('r',cast(true,{r:4,c:4}));
+  const own=()=>last(red,'sync').plans.r;
+  expect(own()).toEqual([{id:'nzsx',r:4,c:4,life:4}]);
+  // Drive one action through the server and commit the resulting position.
+  function act(side,act,changes) {
+    const n=last(red,'sync').n+1;
+    expect(post(side,{t:'act',gid:state.gid,n,quickCombo:true,act:{seed:7,...act}})).toBe(200);
+    const event=last(red,'act');
+    expect(event.n).toBe(n);
+    expect(sync(side,event,changes)).toBe(200);
+    return event.act.trigger;
+  }
+  const red0=['r','K',9,4];
+  expect(act('r',{k:'end'},{turn:'b'})).toBeNull();
+  expect(own()[0].life).toBe(3);
+  // The black king charges down the file and sinks at the near edge, then again next turn.
+  const charge=(r)=>act('b',{k:'move',fr:r,fc:4,r:9,c:4},{turn:'b',pieces:[['b','K',r===0?3:4,4],red0]});
+  expect(charge(0)).toEqual({id:'nzsx',stop:[3,4]});
+  expect(last(viewer,'sync').info).toMatchObject({revealed:'nzsx',motion:{from:[0,4],to:[3,4],capture:false}});
+  act('b',{k:'end'},{turn:'r',pieces:[['b','K',3,4],red0]});
+  act('r',{k:'end'},{turn:'b',pieces:[['b','K',3,4],red0]});
+  expect(own()[0].life).toBe(1);
+  expect(charge(3)).toEqual({id:'nzsx',stop:[4,4]});
+  const back=join('b');
+  expect(last(back,'resume').plans.r).toEqual([{}]);
+  expect(last(back,'resume').history.map(x=>x.revealed).filter(Boolean)).toEqual(['nzsx','nzsx']);
+  act('b',{k:'end'},{turn:'r',pieces:[['b','K',4,4],red0]});
+  expect(own()).toEqual([]);
+  // A trigger names the square where the piece stopped, never the centre or the lifetime.
+  for (const client of [black,back,viewer]) for (const m of client.messages) {
+    expect(JSON.stringify(m)).not.toContain('"life"');
+    if (m.plans) expect(m.plans.r.every(x=>!Object.keys(x).length)).toBe(true);
+    if (m.t==='act' && m.act.k==='cast') expect(m.act.picks).toBeUndefined();
+  }
+});
+
+test('每局放大、缩小各一张，分在双方牌库，起手没有，也不能自己带', ()=>{
+  const owners=new Set();
+  for (let i=0;i<40;i++) {
+    const {state}=match();
+    const of=side=>state.deck[side].filter(DeckRules.isField);
+    const [r,b]=[of('r'),of('b')];
+    expect([...r,...b].sort()).toEqual(['kjtt','sdcc']);
+    expect(r).toHaveLength(1);
+    expect([...state.hand.r,...state.hand.b].some(c=>DeckRules.isField(c.id))).toBe(false);
+    owners.add(r[0]);
+  }
+  expect(owners.size).toBe(2);
+  for (const id of ['kjtt','sdcc']) {
+    expect(DeckRules.limit(id)).toBe(0);
+    expect(DeckRules.valid(['tdld',id])).toBe(false);
+  }
+  // A page from before this rule may still submit them inside a classic deck.
+  const old={deck:{r:['kjtt','hsly','sdcc','kjtt'],b:['sdcc','wzsy']}};
+  DeckRules.dealFields(old,n=>n-1);
+  expect(old.deck).toEqual({r:['hsly','kjtt'],b:['wzsy','sdcc']});
 });
 
 test('两端失败恢复最后完整快照，同一步重试拒绝旧包、无标识包及过期失败', ()=>{

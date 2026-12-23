@@ -382,7 +382,7 @@ body.narrow .plate{gap:5px}
       </div>
       <dialog id="guideDialog" aria-labelledby="bookTitle">
         <div class="guideTop"><b id="bookTitle">山河与暗谋</b><button id="closeBook" class="btn strong">关闭</button></div>
-        <p>上下拖动调整俯角，滚轮缩放。每方可布置三道不同的暗谋，触发一次即消失。限时局中，打开图鉴不会暂停计时。</p>
+        <p>上下拖动调整俯角，滚轮缩放。每方可布置三道不同的暗谋，除泥潭外触发一次即消失。限时局中，打开图鉴不会暂停计时。</p>
         <div id="book"></div>
       </dialog>
 
@@ -639,6 +639,7 @@ const sfx = {
   flute() { [440, 523, 587, 659, 587, 523, 440].forEach((f, i) => { tone(f, .42, { g: .22, a: .08, t: i * .2 }); tone(f * 1.005, .42, { g: .1, a: .08, t: i * .2 }); }); },
   drain() { tone(900, .7, { to: 120, g: .3 }); noise(.7, { type: 'bandpass', f: 3000, to: 300, q: 3, g: .25 }); },
   rumble() { noise(1.4, { f: 120, to: 320, g: 1, a: .3 }); tone(50, 1.4, { to: 85, g: .6, a: .3 }); },
+  mud() { noise(.42, { f: 560, to: 90, q: 2.2, g: .8, a: .02 }); tone(150, .34, { to: 46, g: .5 }); },
   bonk() { tone(300, .15, { to: 90, type: 'square', g: .25 }); tone(1200, .25, { type: 'triangle', g: .14, t: .05 }); },
   fall() { tone(1400, .55, { to: 120, g: .25, a: .1 }); },
   check() { tone(880, .12, { type: 'square', g: .13 }); tone(660, .2, { type: 'square', g: .13, t: .12 }); },
@@ -1406,9 +1407,48 @@ function drawTrap(c, t) {
   c.strokeStyle = '#7a5226'; c.lineWidth = 1.2; c.beginPath(); c.ellipse(0, -5, 9, 4, 0, 0, TAU); c.stroke(); c.beginPath(); c.ellipse(0, -5, 4, 1.8, 0, 0, TAU); c.stroke();
   c.restore();
 }
+// 只画自己埋的泥潭。对手和观众收不到位置，他们的页面上没有东西可画。
+function drawMud(c, p) {
+  c.save(); c.lineWidth=2; c.strokeStyle='#d6a4ff'; c.fillStyle='#5b3921'; c.setLineDash([6,5]);
+  for (const [r,col] of Strategy.mudCells(p,COLS)) {
+    c.beginPath(); c.roundRect(cx(col)-26,cy(r)-26,52,52,16);
+    c.globalAlpha=.66; c.fill(); c.globalAlpha=.85; c.stroke();
+  }
+  c.setLineDash([]); c.globalAlpha=1;
+  if (inB(p.r,p.c)) {
+    c.translate(cx(p.c),cy(p.r)); c.fillStyle='#e9c6ff';
+    c.font=dfont(27); c.textAlign='center'; c.textBaseline='middle'; c.fillText('泥',0,-2);
+    for (let j=0;j<p.life;j++) c.fillRect((j-(p.life-1)/2)*7-2,16,4,3);
+  }
+  c.restore();
+}
+// 陷进泥里的棋子脚下的泥坑，双方和观众都看得见，留到下一步棋。亮边是为了压过棕色的地面
+const mired = p => !!S.last?.mud && p.r === S.last.to[0] && p.c === S.last.to[1];
+function drawPuddle(c) {
+  const [r,col] = S.last.to, p = B[r]?.[col], [x,y] = p ? center(p) : [cx(col),cy(r)], R = 47*Math.max(.8,p ? scaleOf(p) : 1);
+  const edge = k => {
+    c.beginPath();
+    for (let i=0;i<=36;i++) { const a=i/36*TAU, d=R*k*(1+.07*Math.sin(a*3+1.3)+.05*Math.sin(a*5+.4)); c.lineTo(Math.cos(a)*d,Math.sin(a)*d); }
+    c.closePath();
+  };
+  c.save(); c.translate(x,y);
+  edge(1.1); c.fillStyle='#f0b769'; c.fill();
+  const mud=c.createRadialGradient(-R*.2,-R*.3,R*.1,0,0,R*1.05);
+  mud.addColorStop(0,'#5a3416'); mud.addColorStop(.6,'#2b1708'); mud.addColorStop(1,'#1a0d04');
+  edge(1); c.fillStyle=mud; c.fill();
+  c.strokeStyle='#c98f4e'; c.lineWidth=2.4; c.lineCap='round';
+  for (const [a,d,s] of [[.5,.84,5],[1.9,.8,3.6],[2.7,.87,4.6],[3.9,.82,3.4],[5.1,.86,5.2]]) {
+    c.beginPath(); c.arc(Math.cos(a)*R*d,Math.sin(a)*R*d,s,2.6,5.6); c.stroke();
+  }
+  c.restore();
+}
 function drawMarks(c) {
+  if(!net.watch) for (const t of plans[me]) {
+    if(t.id==='szdt') drawTrap(c,{...t,s:1});
+    else if(t.id==='nzsx') drawMud(c,t);
+  }
+  if (S.last?.mud) drawPuddle(c);
   if (S.last) for (const [r, cc] of [S.last.from, S.last.to]) bracket(c, cx(cc), cy(r));
-  if(!net.watch) for (const t of plans[me]) if(t.id==='szdt') drawTrap(c,{...t,s:1});
 }
 function drawTargets(c) {
   const T = S.targeting; if (!T) return;
@@ -1523,14 +1563,14 @@ cv.addEventListener('pointermove',e=>{
 for(const event of ['pointerup','pointercancel']) cv.addEventListener(event,()=>{dragView=null;});
 function paintLand(c) {
   for(const t of S.terrain) {
-    const x=cx(t.c),y=cy(t.r), spring=t.kind==='spring', rockTile=t.kind==='rock';
-    const glow=rockTile?'#b5d4d4':spring?'#7affea':'#edb464';
+    const x=cx(t.c),y=cy(t.r), rockTile=t.kind==='rock';
+    const glow=rockTile?'#b5d4d4':'#7affea';
     c.save();c.translate(x,y);c.lineWidth=2;c.strokeStyle=glow;
-    c.fillStyle=rockTile?'#32494b':spring?'#126266':'#704529';
+    c.fillStyle=rockTile?'#32494b':'#126266';
     c.beginPath(); c.roundRect(-26,-26,52,52,10);c.fill();c.stroke();
     if(!rockTile || camera.flat) {
       c.font=dfont(27);c.textAlign='center';c.textBaseline='middle';c.fillStyle=glow;
-      c.fillText(rockTile?'山':spring?'泉':'泥',0,-2);
+      c.fillText(rockTile?'山':'泉',0,-2);
       for(let j=0;j<t.life;j++)c.fillRect((j-(t.life-1)/2)*7-2,16,4,3);
     }
     c.restore();
@@ -1620,7 +1660,7 @@ function drawBoard() {
     const key=[side,type,form,p.frozen>0,!!p.ice,!!p.shield,p.tired,sub,p.size].join('/');
     const motion=p.lift || (p.z ? 8 : 0);
     return {key,side,gold:type==='L'||form==='e',source:p,x:p.x,y:p.y,scale:p.scale*scaleOf(p)*Math.sqrt(p.alpha),
-      sx:p.sx,rot:p.rot,lift:motion+(p===S.sel?9:0),size:p.size,sub};
+      sx:p.sx,rot:p.rot,lift:motion+(p===S.sel?9:mired(p) && motion<=0?-7:0),size:p.size,sub};
   });
   const key=stateKey+JSON.stringify([f.scale,f.tilt,tokens.map(p=>[p.key,p.x,p.y,p.scale,p.rot,p.sx,p.lift])]);
   if(key===renderKey && !under) return stage.tick(clock,opt.reduce);
@@ -1688,22 +1728,30 @@ const scaleOf = p => p.size === 1 ? 1.94 : p.size === -1 ? .63 : 1;
 const planSlot = (side,id) => plans[side].length < 3 && !plans[side].some(p => p.id === id);
 const planText = {
   szdt:['守株待兔','兔','敌子途经埋伏点时截停，禁锢到其下回合结束，不损失棋子。'],
+  nzsx:['泥足深陷','泥','暗埋竖排三格泥潭，敌子途经就陷住停下。不禁锢，下回合照走。'],
   dntq:['对牛弹琴','琴','对手下一张牌失效，照常支付气珠。'],
   jctq:['金蝉脱壳','蝉','敌方走棋吃你的非将帅棋子时，取消这步并消耗对方步数。'],
   ccjj:['草船借箭','箭','敌方下次走炮时，你抽两张牌。'],
   yydl:['以逸待劳','伏','敌子走棋渡过河界时，落地后禁锢至其下回合结束。'],
   gagh:['隔岸观火','观','对方打出至少 4 费的牌时，你先抽两张牌。'],
 };
+const planSite = {      // 要选位置的暗谋
+  szdt:{kind:'empty',hint:'选一个空位设伏，只有你能看到位置'},
+  nzsx:{kind:'empty',hint:'选竖排三格泥潭的中间一格，只有你能看到位置',land:'mud'},
+};
 function planCard(id) {
-  const [name,glyph,desc] = planText[id];
+  const [name,glyph,desc] = planText[id], site = planSite[id];
   return { id, name, glyph, short:desc, desc, cost:2, cat:'暗谋', color:'#d6a4ff', secret:true,
-    lore:'暗中布置，触发一次后消失。每方最多三道暗谋，同名不可叠加。',
-    steps:id === 'szdt' ? [{kind:'empty',hint:'选一个空位设伏，只有你能看到位置'}] : undefined,
+    lore:(id === 'nzsx' ? '泥潭埋四次换手，期间反复生效。终点就在泥里时，照常落子、吃子。' : '暗中布置，触发一次后消失。') +
+      '每方最多三道暗谋，同名不可叠加。',
+    steps:site && [site],
     can:s => planSlot(s,id), why:s => plans[s].length >= 3 ? '三个暗谋位已满' : '已布下同名暗谋',
     ai:s => {
       if (!planSlot(s,id)) return null;
-      if (id !== 'szdt') return [];
-      const cells = foes(s).flatMap(p => movesOf(p).filter(([r,c]) => !B[r][c]));
+      if (!site) return [];
+      // 埋伏押对方的落点，泥潭埋在对方走长路时最常经过的半路上
+      const cells = foes(s).flatMap(p => movesOf(p).flatMap(([r,c]) => id === 'szdt' ? [[r,c]] :
+        Strategy.path({fr:p.r,fc:p.c,r,c}).slice(0,-1))).filter(([r,c]) => !B[r][c] && !rock(r,c));
       if (!cells.length) return null;
       const [r,c] = pick(cells); return [{r,c}];
     },
@@ -1713,16 +1761,62 @@ function updatePlans() {
   if (!S) return;
   $('#mapSize').textContent = COLS + ' × 10';
   const active = [...new Set(S.terrain.map(t => t.kind))];
-  $('#landInfo').textContent = active.map(k => ({rock:'山',mud:'泥',spring:'泉'})[k] +
+  $('#landInfo').textContent = active.map(k => ({rock:'山',spring:'泉'})[k] +
     Math.max(...S.terrain.filter(t => t.kind === k).map(t => t.life))).join(' ');
   $('#minePlans').textContent = net.watch ? '红方暗谋 ' + plans.r.length :
-    plans[me].length ? plans[me].map(p => planText[p.id]?.[0] || '暗谋').join(' · ') : '我的暗谋 0/3';
+    plans[me].length ? plans[me].map(p => (planText[p.id]?.[0] || '暗谋') + (p.life || '')).join(' · ') : '我的暗谋 0/3';
   $('#theirPlans').textContent = (net.watch ? '黑方' : '对方') + '暗谋 ' + plans[opp(me)].length;
 }
 function announcePlan(id, side = opp(S.turn)) {
   const name = planText[id][0];
   logSkill(side,id,'暗谋揭晓'); toast('暗谋 · ' + name);
-  sfx.gong(); ring(W/2,H/2,'#dbb4ff',230,.65,5);
+  sfx.gong();
+  if (id !== 'nzsx') ring(W/2,H/2,'#dbb4ff',230,.65,5);      // 泥潭的动静画在陷住的棋子身上，见 mudCatch
+}
+// 陷进泥潭：全场压暗只留这一处，泥浪从棋子脚下炸开，牌名砸下来，棋子沉下去再挣两下
+async function mudCatch(p) {
+  const {x,y} = p, big = Math.max(.85,scaleOf(p)), half = tableWidth()/2-112;
+  const tx = clamp(x,W/2-half,W/2+half), ty = y+(cy(p.r)<150 ? 88 : -80)*Math.min(1.35,big);
+  sfx.thud(.9); sfx.mud(1.2); hitstop(.06); shake(17); kick(.05);
+  addFx({ life:1.45, draw(c,t) {
+    const vb=bounds(), dim=.66*Math.min(1,t/.07,(1.45-t)/.45), shade=c.createRadialGradient(x,y,64*big,x,y,205*big);
+    shade.addColorStop(0,'rgba(8,4,1,0)'); shade.addColorStop(1,`rgba(8,4,1,${dim.toFixed(3)})`);
+    c.fillStyle=shade; c.fillRect(vb.x0-80,vb.y0-80,vb.x1-vb.x0+160,(vb.y1-vb.y0)*1.5+160);
+  } });
+  if (!opt.reduce) {
+    // 泥浪先连着坑往外甩，过半以后断开成一团团泥点
+    const lumps=Array.from({length:13},(_,i)=>({a:i/13*TAU+rand(-.16,.16),len:rand(38,82)*big,w:rand(9,17)*big,d:rand(0,.05)}));
+    addFx({ life:.8, draw(c,t) {
+      c.translate(x,y); c.lineWidth=2; c.lineCap='round';
+      for (const {a,len,w,d} of lumps) {
+        const k=clamp((t-d)/.72,0,1), root=18*big, far=26*big+len*easeOut(Math.min(1,k*1.5))+k*k*24;
+        const v=w*(k<.5 ? 1 : 1-(k-.5)*1.7), neck=v*(.62-k*1.15), mid=(root+far)/2;
+        if (k<=0 || v<1.5) continue;
+        c.save(); c.rotate(a); c.globalAlpha=Math.min(1,(1-k)*3); c.beginPath();
+        if (neck>.6) {
+          c.moveTo(root,-v*.8); c.quadraticCurveTo(mid,-neck,far,-v); c.arc(far,0,v,-Math.PI/2,Math.PI/2);
+          c.quadraticCurveTo(mid,neck,root,v*.8); c.closePath();
+        } else c.arc(far,0,v,0,TAU);
+        c.fillStyle='#432612'; c.strokeStyle='#e0a460'; c.fill(); c.stroke();
+        c.strokeStyle='#ffdca4'; c.beginPath(); c.arc(far,0,v*.56,3.5-a,4.8-a); c.stroke(); c.restore();      // 反光都朝左上
+      }
+    } });
+    burst(x,y,{n:46,colors:['#ffd596','#eda95a','#c9833c'],spd:[150,560],life:[.45,.95],size:[3,7.5],g:820,add:false,end:.5});
+    burst(x,y,{n:26,colors:['#2b1708','#4a2a12'],spd:[90,380],life:[.5,1.05],size:[5,11],g:820,add:false,end:.6});
+  }
+  ring(x,y,'#d9985a',116*big,.42,6);
+  addFx({ life:1.6, draw(c,t) {
+    const s=t<.17 ? lerp(2.7,1,easeBack(t/.17)) : 1;
+    c.globalAlpha=Math.min(1,t/.06,(1.6-t)/.3); c.translate(tx,ty); c.scale(s,s);
+    c.font=dfont(47); c.textAlign='center'; c.textBaseline='middle'; c.lineJoin='round';
+    c.strokeStyle='#1c0e04'; c.lineWidth=13; c.strokeText('泥足深陷',0,0);
+    const ink=c.createLinearGradient(0,-24,0,24); ink.addColorStop(0,'#fff3d2'); ink.addColorStop(1,'#ffab45');
+    c.fillStyle=ink; c.fillText('泥足深陷',0,0);
+  } });
+  await tween(p,{lift:-7,scale:.88},.13,easeIn);
+  if (!opt.reduce) for (const [rot,s] of [[.2,.1],[-.17,.12],[.1,.1]]) await tween(p,{rot},s,easeInOut);
+  await tween(p,{rot:0,lift:0,scale:1},.2,easeBack);
+  await sleep(180);
 }
 async function resolveMove(p, r, c, reaction, leadMs=0) {
   const id = reaction?.id;
@@ -1741,15 +1835,21 @@ async function resolveMove(p, r, c, reaction, leadMs=0) {
     } else { floatText(p.x,p.y-40,'扑空','#ffd77d',25); }
     S.last = { from, to:[p.r,p.c] }; sfx.bonk(); await sleep(340); return;
   }
+  const cut = id === 'nzsx' && (r !== reaction.stop[0] || c !== reaction.stop[1]);
+  if (cut) [r,c] = reaction.stop;                // 泥潭把行程截在半路，其余照常结算
   await doMove(p,r,c,leadMs);
   if (S.winner || p.dead) return;
-  const tiles=footprint(p).map(([i,j])=>terrainAt(i,j)).filter(Boolean);
-  const land=tiles.find(t=>t.kind==='spring');
-  if (id === 'yydl' || tiles.some(t=>t.kind==='mud')) {
+  if (id === 'nzsx') {
+    const what = CH[p.side][p.type] + (cut ? '陷进泥潭，停在半路' : '踩进泥潭');
+    S.last.mud = true; logLine(what + '，下回合照常能走'); toast(what);
+    await mudCatch(p);
+  }
+  const land=footprint(p).map(([i,j])=>terrainAt(i,j)).find(t=>t?.kind==='spring');
+  if (id === 'yydl') {
     p.frozen = Math.max(p.frozen,2); p.ice = 0;
     floatText(p.x,p.y-36,'禁锢','#e5b584',28); logLine('陷入禁锢，下回合不能动');
   }
-  if (land?.kind === 'spring') {
+  if (land) {
     S.terrain = S.terrain.filter(t => t !== land);
     S.mana[p.side] = Math.min(S.maxMana[p.side],S.mana[p.side]+2);
     sfx.magic(); await drawCards(p.side,1); logLine('泉眼消散，回 2 气并抽一张牌');
@@ -1787,15 +1887,17 @@ function resizeField(next) {
   sfx.rumble(); shake(9); logLine('棋盘变为 ' + COLS + ' 路' + (shift<0?'，边路棋子向内安置':''));
 }
 function fieldCard(id,name,glyph,color,delta) {
-  const desc = delta > 0 ? '左右各开一路，最宽 11 路。' : '左右各收一路，最窄 7 路。边路棋子移至最近空位，边路暗桩移至新边界。';
+  const desc = delta > 0 ? '左右各开一路，最宽 11 路。' : '左右各收一路，最窄 7 路。边路棋子移至最近空位，边路的暗桩和泥潭移至新边界。';
   const can = () => delta > 0 ? COLS < 11 : COLS > 7 && all().length <= (COLS-2)*ROWS;
-  return {id,name,glyph,color,cost:2,cat:'地势',short:desc,desc,lore:'九宫始终居中，宽度保留至下次改变或本局结束。',
+  const lore = '每局只有一张，开局时随机洗进一方牌库，另一方拿到的是「' + (delta > 0 ? '缩地成寸' : '开疆拓土') +
+    '」。不能自选，群魔乱舞和东施效颦也放不出来。九宫始终居中，宽度保留至下次改变或本局结束。';
+  return {id,name,glyph,color,cost:2,cat:'地势',short:desc,desc,lore,
     can,why:()=>'已经到达棋盘边界',ai:()=>can() && Math.random()<.36 ? [] : null,
     async run(){ if (can()) { resizeField(COLS+delta); await sleep(440); } }};
 }
 function fieldCells(kind,r,c) {
-  const footprint = kind === 'spring' ? [[r,c]] : kind === 'rock' ? [[r,c-1],[r,c],[r,c+1]] :
-    [[r,c],...D4.map(([dr,dc]) => [r+dr,c+dc])];
+  if (kind === 'mud') return Strategy.mudCells({r,c},COLS);
+  const footprint = kind === 'spring' ? [[r,c]] : [[r,c-1],[r,c],[r,c+1]];
   return footprint.filter(([rr,cc]) => inB(rr,cc) && !B[rr][cc]);
 }
 function landCard(id,name,glyph,color,kind,desc) {
@@ -1986,7 +2088,7 @@ async function runDance(side) {
     for(let i=0;i<n && !S.winner;i++) {
       if(batch.epoch!==epoch) throw EPOCH;
       const who=lrand()<.7?side:opp(side);
-      const pool=SKILLS.filter(k=>!k.tok && !k.secret && k.id!=='qmlw' && k.id!=='dsxp' && (!k.can || k.can(who)));
+      const pool=SKILLS.filter(k=>collectible(k) && !k.secret && k.id!=='qmlw' && k.id!=='dsxp' && (!k.can || k.can(who)));
       const sk=lpick(pool), picks=randPicks(sk,who);
       if(!picks) continue;
       logSkill(who,sk.id,'乱舞第 '+(i+1)+' 张');
@@ -2024,7 +2126,6 @@ const SKILLS = [
   fieldCard('kjtt','开疆拓土','拓','#6edccc',2),
   fieldCard('sdcc','缩地成寸','寸','#e2b16d',-2),
   landCard('csjl','崇山峻岭','岭','#a2d3e4','rock','空位横排升起三座山，阻挡直线行棋、马腿与象眼。'),
-  landCard('nzsx','泥足深陷','泥','#d9995c','mud','十字五格化为泥潭，落入的棋子下回合不能走。'),
   landCard('kmfc','枯木逢春','泉','#4bffe4','spring','设一眼清泉，先走到此处的一方回 2 气并抽 1 张。'),
   giantCard(),
   sizeCard('xqll','小巧玲珑','微','#75ffe1',-1),
@@ -2648,8 +2749,10 @@ const SK = Object.fromEntries(SKILLS.map(s => [s.id, s]));
 SK.mask={ id:'mask', name:'暗谋', cost:2, glyph:'谋', cat:'暗谋',color:'#d6a4ff', short:'暗中布置，伺机而动', desc:'暗谋尚未揭晓。', lore:'', secret:true };
 const RAR = ['废牌', '凡品', '上品', '珍品', '传说'];
 const rarOf = sk => sk.tok ? 0 : DeckRules.limit(sk.id) === 1 ? 4 : sk.cost >= 5 ? 3 : sk.cost >= 3 ? 2 : 1;
-// 牌库 76 张：默认 3 费以内的各两张，其余各一张；牌上写了 n 的按 n 算；衍生的废牌（tok）不进牌库
-function deckList() { const d = []; for (const sk of SKILLS) { if (sk.tok) continue; const n = sk.n || (sk.cost <= 3 ? 2 : 1); for (let i = 0; i < n; i++) d.push(sk.id); } return d; }
+// 能进牌组的牌。废牌只在对局中产生，放大、缩小棋盘的牌每局由 DeckRules.dealFields 各发一张
+const collectible = sk => DeckRules.limit(sk.id) > 0;
+// 经典牌库 72 张：默认 3 费以内的各两张，其余各一张；牌上写了 n 的按 n 算。开局再加一张放大或缩小
+function deckList() { const d = []; for (const sk of SKILLS) { if (!collectible(sk)) continue; const n = sk.n || (sk.cost <= 3 ? 2 : 1); for (let i = 0; i < n; i++) d.push(sk.id); } return d; }
 
 /* ================= 卡牌建模：牌面插画现场画，牌身是正反两面的立体牌 ================= */
 function dark(hex, k) {
@@ -3033,7 +3136,7 @@ function initialSnapshot(seed, players) {
     const deck=st.deck[side];
     const first = ids => deck.push(deck.splice(deck.findIndex(id=>ids.includes(id)),1)[0]);
     first(Strategy.ids);
-    first(['kjtt','sdcc','nzsx','kmfc','xqll']);
+    first(['kmfc','xqll']);
   }
   const draw = s => st.hand[s].push({ uid: s + (++st.drawn[s]), id: st.deck[s].pop() });
   for (let i = 0; i < 3; i++) draw('r');
@@ -3155,7 +3258,7 @@ async function castCard(side, id, picks, trigger, leadMs=0) {
   measure();
   if (trigger?.id==='dntq') { announcePlan(trigger.id); await fizzle(sk,side); }       // 中了对牛弹琴：这张白打
   else await sk.run(side, picks);
-  if (!sk.tok && sk.id !== 'dsxp') S.lastCard[side] = sk.id;           // 给东施效颦记着
+  if (collectible(sk) && sk.id !== 'dsxp') S.lastCard[side] = sk.id;   // 给东施效颦记着
   setTint(null);
 }
 function showOver() {
@@ -3287,8 +3390,8 @@ async function applyAction(a, expired, leadMs) {
   const sk=card && SK[card.id];
   const trigger=cfg.mode==='net'?a.trigger:Strategy.reaction(snap(),plans,a,sk?.cost);
   if(cfg.mode==='ai') {
-    const placed=sk?.secret?{id:sk.id,...(a.picks?.[0]||{})}:null;
-    Strategy.change(plans,side,trigger,placed);
+    Strategy.change(plans,side,trigger,sk?.secret ? Strategy.place(sk.id,a.picks?.[0]) : null);
+    if(a.k==='end') Strategy.pass(plans);
   }
   if(trigger && trigger.id!=='dntq') {
     announcePlan(trigger.id);
@@ -3399,7 +3502,7 @@ function pickMove(side) {
     const taken=piecesAt(footprint(p,r,c),p), fr=p.r, fc=p.c;
     let s = rand(0, 6) + (side === 'b' ? r - fr : fr - r) * 1.5;
     const land=terrainAt(r,c);
-    if(land) s+=land.kind==='spring'?26:land.kind==='mud'?-18:0;
+    if(land?.kind==='spring') s+=26;
     for (const t of taken) s += t.type === 'K' ? 1e7 : VAL[t.type]*10;
     taken.forEach(liftFromGrid); put(p,r,c);       // 试走一步，看会不会送子、会不会送将
     const att = attackedBy(opp(side)), k = king(side);
@@ -3588,7 +3691,10 @@ function netRecv(m) {
         plans=m.plans || Strategy.blank();
         setDeadline(deadline);
         if (fresh || net.watch || JSON.stringify(m.state) !== JSON.stringify(snap())) {
+          // 自己抽到暗谋要换上牌面，观众每一步都重画。棋子没动就留着上一步的标记和泥坑
+          const last = !fresh && (!net.watch || m.info?.kind === 'end') ? S.last : null;
           loadState(m.state, { deal: m.t === 'start' && !net.watch });
+          S.last = last;
         }
         if (net.watch && !fresh && m.info?.motion) {
           const { from,to,capture }=m.info.motion;
@@ -3597,6 +3703,7 @@ function netRecv(m) {
           crossingWake(ox,oy,x,y);
           landing(ox,oy,x,y,capture,m.info.side,scaleOf(B[to[0]][to[1]]||{}));
           S.last={from,to};
+          if (m.info.revealed==='nzsx') { S.last.mud=true; mudCatch(piece).catch(()=>{}); }
         }
         if (fresh) {
           hideLobby(); clearHistory();
@@ -3980,7 +4087,7 @@ function showIntroDesc() {
     descEl.innerHTML = '<b>观战席</b><div>红方在下，黑方在上。' + (Number.isFinite(deadline)?'蜡烛燃尽自动换手。':'本局不限时。') + '这里只显示双方手牌数量。</div>';
     return;
   }
-  descEl.innerHTML = '<b>怎么玩</b><div>点自己的棋子再点落点走棋，每回合走一步；吃掉对方将帅就赢。每回合气珠加一颗并回满、抽一张牌。手牌在底下，出牌靠拖：不用选目标的牌，拖出手牌松手就放；要选目标的牌，拖出去会变成瞄准箭头，指到目标上松手。拖回手牌就是取消。出牌不占走棋步数，忙完点"结束回合"。</div><div class="lore">将帅有天命护体，技能杀不死，只能走棋去吃。手牌最多 8 张，再抽就烧掉。' + (S.constructed[me] ? '自选牌组 '+S.constructed[me]+' 张，抽完不再补牌。' : '经典牌库共 49 种牌，76 张。') + '</div>';
+  descEl.innerHTML = '<b>怎么玩</b><div>点自己的棋子再点落点走棋，每回合走一步；吃掉对方将帅就赢。每回合气珠加一颗并回满、抽一张牌。手牌在底下，出牌靠拖：不用选目标的牌，拖出手牌松手就放；要选目标的牌，拖出去会变成瞄准箭头，指到目标上松手。拖回手牌就是取消。出牌不占走棋步数，忙完点"结束回合"。</div><div class="lore">将帅有天命护体，技能杀不死，只能走棋去吃。手牌最多 8 张，再抽就烧掉。' + (S.constructed[me] ? '自选牌组 '+S.constructed[me]+' 张，抽完不再补牌。' : '经典牌库共 49 种牌，每方 73 张。') + '放大和缩小棋盘的牌每局各一张，分在双方牌库里。</div>';
 }
 function showDesc(sk) {
   descEl.innerHTML = `<b>${sk.name}</b><span class="pill" style="--c:${sk.color}">${sk.cat} · ${sk.cost} 气 · ${RAR[rarOf(sk)]}</span><div>${sk.desc}</div><div class="lore">${sk.lore}</div>`;
@@ -4083,14 +4190,14 @@ function newLocalGame() {
   enqueue(() => {
     setDeadline(Date.now() + 40000);
     const state=initialSnapshot(newSeed(), { r:{ name:'你' }, b:{ name:'电脑' } });
-    const cards=builder.selected();
+    const cards=builder.selected(), randomIndex=n=>Math.floor(lrand()*n);
     if (cards) {
-      const randomIndex=n=>Math.floor(lrand()*n);
       DeckRules.deal(state,'r',cards,randomIndex);
       // Give the computer a legal 40-card deck with a range of mana costs.
       const full=lshuffle(deckList()), ai=full.slice(0,DeckRules.MAX);
       DeckRules.deal(state,'b',ai,randomIndex);
     }
+    DeckRules.dealFields(state,randomIndex);
     loadState(state);
     clearHistory(); logLine('开局，你执红先走。');
     if (cards) logLine('已装配自选牌组 · '+cards.length+' 张');
@@ -4134,7 +4241,7 @@ function loadCalligraphy() {
   }).catch(() => {});
 }
 
-const builder=window.createDeckBuilder({root:$('#deckEntry'),skills:SKILLS.filter(sk=>!sk.tok),art});
+const builder=window.createDeckBuilder({root:$('#deckEntry'),skills:SKILLS.filter(collectible),art});
 start();
 if (document.fonts?.load) {
   const fonts=document.createElement('link');
@@ -4152,7 +4259,7 @@ function openBook() {
     if(active) item.className='active';
     title.style.color=sk.color;
     title.textContent=sk.name+' · '+sk.cost+'气'+(active?' · 已布置':sk.secret?' · 暗谋': ' · '+sk.cat);
-    const duration=sk.id==='tdld'?' '+sk.lore:sk.cat==='变身'?' 持续己方三回合。':sk.steps?.[0]?.land?' 保留四次换手。':'';
+    const duration=DeckRules.isField(sk.id)?' 每局仅一张，随机分给一方。':sk.id==='tdld'?' '+sk.lore:sk.cat==='变身'?' 持续己方三回合。':sk.steps?.[0]?.land?' 保留四次换手。':'';
     text.append(title,sk.desc+duration); item.append(art(sk.id),text); book.append(item);
   }
   $('#guideDialog').showModal();
